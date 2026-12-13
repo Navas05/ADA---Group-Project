@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<!--
+  TurbineH Billing - Clickable prototype (Submission 3, optional AI implementation, issue #66)
+  Generated with a generative AI assistant from our wireframes, use cases and class diagrams,
+  then reviewed and corrected by the team (see doc/src/ai_implementation.md).
+  Front-end only: data lives in memory, nothing is sent anywhere.
+  Covers: UC-18 (simulated sign in), UC-01 inbox, UC-02 subscription (State pattern),
+  UC-03 one-off invoice (Builder + Facade), UC-04 payment tracking.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TurbineH Billing - Prototype</title>
+<style>
+  :root { --blue:#1F4E79; --line:#d0d7e2; --bg:#f5f7fb; --ok:#dcfce7; --okt:#166534; --warn:#fef3c7; --warnt:#92400e; --err:#fee2e2; --errt:#991b1b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:#111; }
+  header { background:var(--blue); color:#fff; display:flex; gap:16px; align-items:center; padding:10px 16px; }
+  header b { font-size:18px; }
+  header .sp { flex:1; }
+  header button { background:transparent; color:#fff; border:1px solid #fff6; border-radius:6px; padding:4px 10px; cursor:pointer; }
+  .app { display:flex; min-height:calc(100vh - 48px); }
+  nav { width:230px; background:#fff; border-right:1px solid var(--line); padding:12px; }
+  nav h4 { margin:14px 0 6px; font-size:12px; color:#6b7280; letter-spacing:.05em; }
+  nav a { display:block; padding:7px 8px; border-radius:6px; color:#111; text-decoration:none; cursor:pointer; }
+  nav a.active { background:#e8f0fb; color:var(--blue); font-weight:600; }
+  main { flex:1; padding:20px 24px; max-width:1100px; }
+  h1 { font-size:22px; margin:0 0 4px; } .crumb { color:#6b7280; margin-bottom:16px; font-size:14px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tr.sel { background:#eef4ff; } tbody tr { cursor:pointer; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+  .b-green{background:#bbf7d0;} .b-blue{background:#bfdbfe;} .b-yellow{background:#fde68a;} .b-red{background:#fecaca;} .b-grey{background:#e5e7eb;}
+  .btns { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-top:12px; }
+  button.btn { border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 14px; cursor:pointer; font-size:14px; }
+  button.primary { background:var(--blue); color:#fff; border-color:var(--blue); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  input, select { padding:7px 8px; border:1px solid var(--line); border-radius:6px; font-size:14px; width:100%; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+  .banner { padding:10px 12px; border-radius:8px; margin-bottom:12px; font-size:14px; }
+  .ok{background:var(--ok);color:var(--okt);} .warn{background:var(--warn);color:var(--warnt);} .err{background:var(--err);color:var(--errt);}
+  .fielderr { color:var(--errt); font-size:12px; }
+  .totals td { border:none; padding:3px 8px; } .muted { color:#6b7280; font-size:13px; }
+  .login { max-width:380px; margin:60px auto; }
+  @media (max-width: 760px) {
+    nav { display:none; } main { padding:14px; }
+    .grid { grid-template-columns:1fr; }
+    table.cards thead { display:none; } table.cards tr { display:block; border:1px solid var(--line); border-radius:8px; margin-bottom:8px; background:#fff; }
+    table.cards td { display:block; border:none; padding:4px 10px; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+"use strict";
+// ---------------------------------------------------------------------------
+// Money is handled in integer cents to avoid floating point rounding errors
+// (bug found in the first AI-generated version: 0.1 + 0.2 problems in VAT).
+// ---------------------------------------------------------------------------
+const toCents = v => Math.round(Number(String(v).replace(",", ".")) * 100);
+const fmt = c => (c / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+const today = () => new Date().toISOString().slice(0, 10);
+const addDays = (iso, d) => { const x = new Date(iso); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+
+// --------------------------- Singleton: SystemConfiguration ---------------------------
+const SystemConfiguration = (() => {
+  let instance = null;
+  return { getInstance() {
+    if (!instance) instance = Object.freeze({ paymentTermsDays: 5, vatRate: 21, reminderDays: [3, 5] });
+    return instance;
+  } };
+})();
+
+// ------------------------------ State: subscription ------------------------------
+const States = {
+  ACTIVE:    { actions: ["MODIFY_TERMS", "PAUSE", "CANCEL"], generatesInvoices: true },
+  PAUSED:    { actions: ["MODIFY_TERMS", "RESUME", "CANCEL"], generatesInvoices: false },
+  CANCELLATION_PENDING_SETTLEMENT: { actions: [], generatesInvoices: false },
+  CANCELLED: { actions: [], generatesInvoices: false },
+};
+class Subscription {
+  constructor(client, feeCents, status) { this.client = client; this.feeCents = feeCents; this.status = status; }
+  availableActions() { return States[this.status].actions; }
+  pause()  { this.#require("PAUSE");  this.status = "PAUSED"; }
+  resume() { this.#require("RESUME"); this.status = "ACTIVE"; }
+  modifyTerms(c) { this.#require("MODIFY_TERMS"); if (!(c > 0)) throw new Error("The fee must be positive"); this.feeCents = c; }
+  cancel(hasUnpaid) { this.#require("CANCEL"); this.status = hasUnpaid ? "CANCELLATION_PENDING_SETTLEMENT" : "CANCELLED"; }
+  #require(a) { if (!this.availableActions().includes(a)) throw new Error("Action not allowed in status " + this.status); }
+}
+
+// ------------------------------ Builder: InvoiceBuilder ------------------------------
+class InvoiceBuilder {
+  constructor() { this.lines = []; }
+  forClient(c) { this.client = c; return this; }
+  issuedOn(d) { this.issueDate = d; return this; }
+  dueOn(d) { this.dueDate = d; return this; }
+  withVatRate(r) { this.vatRate = r; return this; }
+  addLine(concept, qty, unitCents) { this.lines.push({ concept, qty, unitCents }); return this; }
+  validate() {
+    const errors = {};
+    if (!this.client.taxId || !this.client.address) errors.client = "Missing billing data: tax ID or address";
+    if (!this.dueDate || this.dueDate < this.issueDate) errors.dates = "Due date before issue date";
+    if (this.lines.length === 0) errors.lines = "Add at least one line";
+    this.lines.forEach((l, i) => {
+      if (!l.concept.trim()) errors["c" + i] = "Concept is required";
+      if (!(l.qty > 0)) errors["q" + i] = "Quantity must be positive";
+      if (!(l.unitCents > 0)) errors["p" + i] = "Amount must be positive";
+    });
+    return errors;
+  }
+  totals() {
+    const base = this.lines.reduce((s, l) => s + Math.round((l.qty || 0) * (l.unitCents || 0)), 0);
+    const vat = Math.round(base * this.vatRate / 100);
+    return { base, vat, total: base + vat };
+  }
+  buildOneOff() {
+    if (Object.keys(this.validate()).length) throw new Error("Invalid invoice");
+    return { type: "One-off", client: this.client, issueDate: this.issueDate, dueDate: this.dueDate,
+             lines: [...this.lines], ...this.totals(), status: "DRAFT", number: null };
+  }
+}
+
+// ------------------------------ Facade: InvoiceIssuingFacade ------------------------------
+let lastNumber = 132;
+const InvoiceIssuingFacade = {
+  issue(invoice) {
+    invoice.number = "2026-" + String(++lastNumber).padStart(6, "0");   // sequential number
+    invoice.status = "ISSUED";
+    const deliveries = [{ channel: "Email", status: "DELIVERED" }];
+    if (invoice.client.whatsapp) deliveries.push({ channel: "WhatsApp", status: "PENDING CONFIRMATION" });
+    const reminders = SystemConfiguration.getInstance().reminderDays.map(d => addDays(invoice.dueDate, d));
+    db.audit.push({ at: new Date().toLocaleString(), op: "INVOICE_ISSUED", rec: invoice.number });
+    db.invoices.unshift(invoice);
+    return { invoice, deliveries, reminders };
+  }
+};
+
+// ------------------------------------ Data ------------------------------------
+const clients = [
+  { id: 1, name: "Eólica Norte S.L.", taxId: "B12345678", address: "Av. del Viento 12, Zaragoza", whatsapp: true },
+  { id: 2, name: "Hidro Tajo S.L.", taxId: "B87654321", address: "C/ Río 3, Toledo", whatsapp: false },
+  { id: 3, name: "Solaris Energía S.A.", taxId: "A11223344", address: "C/ Sol 8, Sevilla", whatsapp: true },
+  { id: 4, name: "Geotermia Canarias", taxId: "", address: "", whatsapp: false },
+];
+const db = {
+  invoices: [
+    { number: "2026-000124", client: clients[0], type: "Recurring", issueDate: "2026-11-23", dueDate: "2026-11-28", total: 145200, status: "OVERDUE" },
+    { number: "2026-000129", client: clients[1], type: "One-off", issueDate: "2026-11-27", dueDate: "2026-12-02", total: 72600, status: "OVERDUE" },
+    { number: "2026-000131", client: clients[2], type: "Recurring", issueDate: "2026-11-28", dueDate: "2026-12-05", total: 290400, status: "ISSUED" },
+  ],
+  subs: { 1: new Subscription(clients[0], 120000, "ACTIVE"), 2: new Subscription(clients[1], 60000, "PAUSED"), 3: new Subscription(clients[2], 240000, "ACTIVE") },
+  tasks: [
+    { id: 1, prio: "High", type: "Invoice overdue", client: clients[0], invoice: "2026-000124" },
+    { id: 2, prio: "High", type: "Delivery failed (WhatsApp)", client: clients[1], invoice: "2026-000129" },
+    { id: 3, prio: "Medium", type: "Reminder scheduled today", client: clients[2], invoice: "2026-000131" },
+  ],
+  audit: [],
+};
+
+// ------------------------------------ UI ------------------------------------
+const state = { user: null, view: "inbox", sel: null, builder: null, errors: {}, result: null, msg: null, clientId: 1, filter: "" };
+const badge = s => {
+  const c = { PAID: "green", ACTIVE: "green", DELIVERED: "green", ISSUED: "blue", DRAFT: "grey", PAUSED: "grey", CANCELLED: "grey",
+              OVERDUE: "red", FAILED: "red", "PENDING CONFIRMATION": "yellow", CANCELLATION_PENDING_SETTLEMENT: "yellow" }[s] || "grey";
+  return `<span class="badge b-${c}">${esc(s.replaceAll("_", " "))}</span>`;
+};
+const go = (view, extra = {}) => { Object.assign(state, { view, msg: null }, extra); render(); };
+
+function render() {
+  const root = document.getElementById("root");
+  if (!state.user) { root.innerHTML = loginView(); return; }
+  const menu = [["inbox", "Daily inbox"], ["clients", "My clients"], ["payments", "Payment tracking"], ["newinv", "New one-off invoice"]]
+    .map(([k, l]) => `<a class="${state.view === k ? "active" : ""}" data-go="${k}">${l}</a>`).join("");
+  root.innerHTML = `<header><b>TurbineH Billing</b><span class="sp"></span><span>${esc(state.user)} · Employee</span>
+    <button data-act="logout">Sign out</button></header>
+    <div class="app"><nav><h4>MY WORK</h4>${menu}</nav><main>${views[state.view]()}</main></div>`;
+}
+
+function loginView() {
+  return `<div class="card login"><h1>Sign in to TurbineH Billing</h1><p class="muted">Use your company account (@turbineh.com)</p>
+    ${state.msg ? `<div class="banner ${state.msg[0]}">${esc(state.msg[1])}</div>` : ""}
+    <label>Company email<input id="email" value="laura.gomez@turbineh.com"></label><br><br>
+    <label>Password<input id="pwd" type="password" value="demo"></label>
+    <div class="btns"><button class="btn primary" data-act="login">Sign in</button></div>
+    <p class="muted">Prototype: any password works, but the email must end in @turbineh.com (UC-18 ext. 4a).</p></div>`;
+}
+
+const views = {
+  inbox() {
+    const rows = db.tasks.map(t => `<tr data-task="${t.id}" class="${state.sel === t.id ? "sel" : ""}">
+      <td>${badge(t.prio === "High" ? "OVERDUE" : "PENDING CONFIRMATION").replace(/>.*</, ">" + t.prio + "<")}</td><td>${esc(t.type)}</td><td>${esc(t.client.name)}</td><td>${t.invoice}</td></tr>`).join("");
+    const t = db.tasks.find(x => x.id === state.sel);
+    return `<h1>Daily inbox</h1><div class="crumb">Home &gt; Daily inbox · ${today()}</div>
+      ${state.msg ? `<div class="banner ${state.msg[0]}">${esc(state.msg[1])}</div>` : ""}
+      <div class="card">${db.tasks.length ? `<table class="cards"><thead><tr><th>Priority</th><th>Task</th><th>Client</th><th>Invoice</th></tr></thead><tbody>${rows}</tbody></table>`
+        : `<p>No pending tasks for today.</p>`}</div>
+      ${t ? `<div class="card"><b>Selected task · ${esc(t.type)}</b><p>${esc(t.client.name)} · invoice ${t.invoice}</p>
+        <div class="btns"><button class="btn" data-go="payments">Track payment</button>
+        <button class="btn" data-act="newFor" data-client="${t.client.id}">New one-off invoice</button>
+        <button class="btn" data-act="subFor" data-client="${t.client.id}">Subscription</button>
+        <button class="btn primary" data-act="resolve">Mark as resolved</button></div></div>` : ""}`;
+  },
+  clients() {
+    const s = db.subs[state.clientId];
+    const opts = clients.filter(c => db.subs[c.id]).map(c => `<option value="${c.id}" ${c.id === state.clientId ? "selected" : ""}>${esc(c.name)}</option>`).join("");
+    const unpaid = db.invoices.filter(i => i.client === s.client && i.status !== "PAID");
+    const a = s.availableActions();
+    return `<h1>${esc(s.client.name)}</h1><div class="crumb">My clients &gt; Subscription</div>
+      ${state.msg ? `<div class="banner ${state.msg[0]}">${esc(state.msg[1])}</div>` : ""}
+      <div class="card"><label>Client <select id="clientSel">${opts}</select></label></div>
+      <div class="card"><b>Brain OS subscription</b><table><tr><td>Status</td><td>${badge(s.status)}</td></tr>
+        <tr><td>Monthly fee</td><td>${fmt(s.feeCents)} + VAT</td></tr><tr><td>Generates invoices</td><td>${States[s.status].generatesInvoices ? "yes" : "no"}</td></tr>
+        <tr><td>Unpaid invoices</td><td>${unpaid.length}</td></tr></table></div>
+      <div class="card"><b>Actions available (SubscriptionState.availableActions)</b>
+        ${a.length === 0 ? `<p class="muted">No actions available in this status.</p>` : ""}
+        ${a.includes("MODIFY_TERMS") ? `<div class="grid"><input id="fee" placeholder="New monthly fee (€)"><button class="btn" data-act="modify">Save new terms</button></div>` : ""}
+        <div class="btns">${a.includes("PAUSE") ? `<button class="btn" data-act="pause">Pause</button>` : ""}
+        ${a.includes("RESUME") ? `<button class="btn" data-act="resume">Resume</button>` : ""}
+        ${a.includes("CANCEL") ? `<button class="btn primary" data-act="cancel">Cancel subscription</button>` : ""}</div></div>`;
+  },
+  payments() {
+    const list = db.invoices.filter(i => !state.filter || i.status === state.filter);
+    const rows = list.map(i => `<tr><td>${i.number || "(draft)"}</td><td>${esc(i.client.name)}</td><td>${i.type}</td><td>${i.issueDate}</td><td>${i.dueDate}</td><td>${fmt(i.total)}</td><td>${badge(i.status)}</td></tr>`).join("");
+    const f = ["", "ISSUED", "OVERDUE", "PAID"].map(s => `<option value="${s}" ${s === state.filter ? "selected" : ""}>${s || "All statuses"}</option>`).join("");
+    return `<h1>Payment tracking</h1><div class="crumb">My work &gt; Payment tracking · last update from Stripe: ${new Date().toLocaleTimeString()}</div>
+      <div class="card"><select id="filter">${f}</select></div>
+      <div class="card">${list.length ? `<table class="cards"><thead><tr><th>Invoice</th><th>Client</th><th>Type</th><th>Issued</th><th>Due</th><th>Amount</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>`
+        : "<p>No invoice matches the filters.</p>"}</div>`;
+  },
+  newinv() {
+    const b = state.builder, e = state.errors, cfg = SystemConfiguration.getInstance(), t = b.totals();
+    const opts = clients.map(c => `<option value="${c.id}" ${c === b.client ? "selected" : ""}>${esc(c.name)}</option>`).join("");
+    const lines = b.lines.map((l, i) => `<tr><td><input data-line="${i}" data-f="concept" value="${esc(l.concept)}">${e["c" + i] ? `<div class="fielderr">${e["c" + i]}</div>` : ""}</td>
+      <td><input data-line="${i}" data-f="qty" value="${l.qty}">${e["q" + i] ? `<div class="fielderr">${e["q" + i]}</div>` : ""}</td>
+      <td><input data-line="${i}" data-f="price" value="${(l.unitCents / 100).toFixed(2)}">${e["p" + i] ? `<div class="fielderr">${e["p" + i]}</div>` : ""}</td>
+      <td>${fmt(Math.round(l.qty * l.unitCents) || 0)}</td></tr>`).join("");
+    return `<h1>New one-off invoice</h1><div class="crumb">Step 1 of 2: Details</div>
+      ${e.client ? `<div class="banner err">${e.client}</div>` : ""}
+      <div class="card grid"><label>Client<select id="invClient">${opts}</select></label><span></span>
+        <label>Issue date<input id="issue" type="date" value="${b.issueDate}"></label>
+        <label>Due date (issue + ${cfg.paymentTermsDays} days)<input id="due" type="date" value="${b.dueDate}">${e.dates ? `<div class="fielderr">${e.dates}</div>` : ""}</label></div>
+      <div class="card"><table><thead><tr><th>Concept</th><th>Quantity</th><th>Unit price (€)</th><th>Line total</th></tr></thead><tbody>${lines}</tbody></table>
+        ${e.lines ? `<div class="fielderr">${e.lines}</div>` : ""}<div class="btns" style="justify-content:flex-start"><button class="btn" data-act="addLine">+ Add line</button></div></div>
+      <div class="card"><table class="totals"><tr><td>Taxable base</td><td>${fmt(t.base)}</td></tr><tr><td>VAT ${cfg.vatRate} %</td><td>${fmt(t.vat)}</td></tr>
+        <tr><td><b>Total</b></td><td><b>${fmt(t.total)}</b></td></tr></table></div>
+      <div class="btns"><button class="btn" data-go="inbox">Cancel</button><button class="btn" data-act="draft">Save as draft</button><button class="btn primary" data-act="review">Review invoice</button></div>`;
+  },
+  summary() {
+    const b = state.builder, t = b.totals();
+    const rows = b.lines.map(l => `<tr><td>${esc(l.concept)}</td><td>${l.qty}</td><td>${fmt(l.unitCents)}</td><td>${fmt(Math.round(l.qty * l.unitCents))}</td></tr>`).join("");
+    return `<h1>Review invoice</h1><div class="crumb">Step 2 of 2: Review and issue</div>
+      <div class="card"><b>Bill to:</b> ${esc(b.client.name)} · ${b.client.taxId}<br>${esc(b.client.address)}<br>Issue ${b.issueDate} · Due ${b.dueDate}
+        <table><thead><tr><th>Concept</th><th>Qty</th><th>Unit price</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>
+        <table class="totals"><tr><td>Taxable base</td><td>${fmt(t.base)}</td></tr><tr><td>VAT</td><td>${fmt(t.vat)}</td></tr><tr><td><b>Total</b></td><td><b>${fmt(t.total)}</b></td></tr></table></div>
+      <div class="btns"><button class="btn" data-go="newinv">Back to edit</button><button class="btn primary" data-act="issue">Issue and send</button></div>`;
+  },
+  issued() {
+    const r = state.result;
+    return `<h1>Invoice ${r.invoice.number}</h1><div class="banner ok">Invoice ${r.invoice.number} issued and sent to ${esc(r.invoice.client.name)}</div>
+      <div class="card"><b>Delivery status</b><table>${r.deliveries.map(d => `<tr><td>${d.channel}</td><td>${badge(d.status)}</td></tr>`).join("")}</table></div>
+      <div class="card"><b>Next reminders</b><p>${r.reminders.join(" · ")}</p></div>
+      <div class="btns"><button class="btn" data-go="payments">Payment tracking</button><button class="btn primary" data-go="inbox">Back to inbox</button></div>`;
+  },
+};
+
+function newBuilder(client) {
+  const cfg = SystemConfiguration.getInstance(), d = today();
+  return new InvoiceBuilder().forClient(client).issuedOn(d).dueOn(addDays(d, cfg.paymentTermsDays)).withVatRate(cfg.vatRate).addLine("", 1, 0);
+}
+
+document.addEventListener("click", ev => {
+  const el = ev.target.closest("[data-go],[data-act],[data-task]");
+  if (!el) return;
+  if (el.dataset.task) { state.sel = Number(el.dataset.task); render(); return; }
+  if (el.dataset.go) { if (el.dataset.go === "newinv" && state.view !== "summary") state.builder = newBuilder(clients[0]); go(el.dataset.go, { errors: {} }); return; }
+  const s = db.subs[state.clientId];
+  try {
+    switch (el.dataset.act) {
+      case "login": {
+        const email = document.getElementById("email").value.trim();
+        if (!email.endsWith("@turbineh.com")) { state.msg = ["warn", "Only TurbineH company accounts can sign in"]; render(); return; }
+        state.user = email.split("@")[0].split(".").map(w => w[0].toUpperCase() + w.slice(1)).join(" "); go("inbox"); return;
+      }
+      case "logout": state.user = null; state.msg = null; render(); return;
+      case "resolve": db.tasks = db.tasks.filter(t => t.id !== state.sel); state.sel = null; go("inbox", { msg: ["ok", "Task resolved"] }); return;
+      case "newFor": state.builder = newBuilder(clients.find(c => c.id === Number(el.dataset.client))); go("newinv", { errors: {} }); return;
+      case "subFor": go("clients", { clientId: db.subs[el.dataset.client] ? Number(el.dataset.client) : 1 }); return;
+      case "addLine": state.builder.addLine("", 1, 0); render(); return;
+      case "review": state.errors = state.builder.validate(); go(Object.keys(state.errors).length ? "newinv" : "summary"); return;
+      case "draft": go("inbox", { msg: ["ok", "Draft saved (no number, not sent)"] }); return;
+      case "issue": state.result = InvoiceIssuingFacade.issue(state.builder.buildOneOff()); go("issued"); return;
+      case "pause": s.pause(); go("clients", { msg: ["ok", "Subscription paused: no new invoices will be generated"] }); return;
+      case "resume": s.resume(); go("clients", { msg: ["ok", "Subscription resumed"] }); return;
+      case "modify": s.modifyTerms(toCents(document.getElementById("fee").value)); go("clients", { msg: ["ok", "New terms saved. They apply from the next invoice"] }); return;
+      case "cancel": {
+        const unpaid = db.invoices.some(i => i.client === s.client && i.status !== "PAID");
+        if (!confirm(unpaid ? "This client has unpaid invoices. The status will be 'Cancellation pending settlement'. Continue?" : "Cancel this subscription?")) return;
+        s.cancel(unpaid); go("clients", { msg: ["ok", "Subscription status: " + s.status.replaceAll("_", " ")] }); return;
+      }
+    }
+  } catch (err) { state.msg = ["err", err.message]; render(); }
+});
+
+document.addEventListener("change", ev => {
+  const el = ev.target;
+  if (el.id === "clientSel") { go("clients", { clientId: Number(el.value) }); return; }
+  if (el.id === "filter") { state.filter = el.value; render(); return; }
+  const b = state.builder; if (!b) return;
+  if (el.id === "invClient") { b.client = clients.find(c => c.id === Number(el.value)); state.errors = b.validate(); render(); return; }
+  if (el.id === "issue") { b.issuedOn(el.value); render(); return; }
+  if (el.id === "due") { b.dueOn(el.value); render(); return; }
+  if (el.dataset.line !== undefined) {
+    const l = b.lines[Number(el.dataset.line)];
+    if (el.dataset.f === "concept") l.concept = el.value;
+    if (el.dataset.f === "qty") l.qty = Number(String(el.value).replace(",", "."));
+    if (el.dataset.f === "price") l.unitCents = toCents(el.value);
+    render();
+  }
+});
+
+render();
+</script>
+</body>
+</html>
