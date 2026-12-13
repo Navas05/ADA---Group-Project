@@ -1,0 +1,94 @@
+@startuml pattern_state
+' Submission 3 - Issue #54 - Behavioral pattern: State
+!include _style.iuml
+title Pattern 7 (behavioral) - State: subscription lifecycle (UC-02, FR-07)
+
+package "com.turbineh.domain" {
+  class Subscription <<Context>> {
+    - id : int
+    - monthlyFee : Double
+    - status : SubscriptionStatus
+    - state : SubscriptionState
+    + modifyTerms(newFee : Double) : void
+    + pause() : void
+    + resume() : void
+    + cancel() : void
+    + onLastUnpaidInvoicePaid() : void
+    + generatesInvoices() : boolean
+    + availableActions() : Set<SubscriptionAction>
+    ~ changeState(newState : SubscriptionState) : void
+    ~ hasUnpaidInvoices() : boolean
+  }
+  interface SubscriptionState <<State>> {
+    + modifyTerms(s : Subscription, newFee : Double) : void
+    + pause(s : Subscription) : void
+    + resume(s : Subscription) : void
+    + cancel(s : Subscription) : void
+    + onLastUnpaidInvoicePaid(s : Subscription) : void
+    + generatesInvoices() : boolean
+    + availableActions() : Set<SubscriptionAction>
+    + getStatus() : SubscriptionStatus
+    + {static} from(status : SubscriptionStatus) : SubscriptionState
+  }
+  class ActiveState <<ConcreteState>>
+  class PausedState <<ConcreteState>>
+  class CancellationPendingSettlementState <<ConcreteState>>
+  class CancelledState <<ConcreteState>>
+  enum SubscriptionStatus {
+    ACTIVE
+    PAUSED
+    CANCELLATION_PENDING_SETTLEMENT
+    CANCELLED
+  }
+  enum SubscriptionAction {
+    MODIFY_TERMS
+    PAUSE
+    RESUME
+    CANCEL
+  }
+}
+
+Subscription --> "1" SubscriptionState : -state
+SubscriptionState <|.. ActiveState
+SubscriptionState <|.. PausedState
+SubscriptionState <|.. CancellationPendingSettlementState
+SubscriptionState <|.. CancelledState
+Subscription ..> SubscriptionStatus : persisted\n(no change in the ER diagram)
+SubscriptionState ..> SubscriptionAction
+
+note right of ActiveState
+<code>
+class ActiveState implements SubscriptionState {
+  public void cancel(Subscription s) {
+    s.changeState(s.hasUnpaidInvoices()
+        ? new CancellationPendingSettlementState()  // UC-02 ext. 7a
+        : new CancelledState());
+  }
+  public void pause(Subscription s) { s.changeState(new PausedState()); }
+  public void modifyTerms(Subscription s, Double fee) { s.setMonthlyFee(fee); }
+  public void resume(Subscription s) { throw new InvalidActionException(); }
+  public boolean generatesInvoices() { return true; }
+  public Set<SubscriptionAction> availableActions() {
+    return Set.of(MODIFY_TERMS, PAUSE, CANCEL);
+  }
+}
+</code>
+end note
+note bottom of CancellationPendingSettlementState
+  generatesInvoices() = false.
+  onLastUnpaidInvoicePaid() -> CancelledState
+  (called by SubscriptionSettlementListener, UC-16 step 7).
+  availableActions() = {} (only waits for payment).
+end note
+note bottom of Subscription
+<code>
+public void cancel() { state.cancel(this); }   // delegation
+void changeState(SubscriptionState next) {
+  this.state = next;
+  this.status = next.getStatus();             // column subscriptions.status
+}
+</code>
+availableActions() decides which buttons are shown
+in wireframe W-02 (UC-02 ext. 4a).
+end note
+@enduml

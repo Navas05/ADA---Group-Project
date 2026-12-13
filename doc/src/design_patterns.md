@@ -147,3 +147,75 @@ We selected **8 patterns** (minimum required: 4), covering the three GoF familie
 * `AuthController.checkPermission()` keeps checking the **role** of the operation at the start of each use case; the proxy checks the **client scope** of the data.
 
 **Consequences.** (+) NFR-04 no longer depends on the discipline of each controller. (+) Every denied access is logged. (+) Transparent for the controllers. (−) A small cost for each read (an in-memory check of the assigned clients, loaded with the session).
+
+\newpage
+
+## 5. Behavioral patterns
+
+### 5.1 Observer — invoice payment events
+
+**Intent (GoF):** define a one-to-many dependency between objects so that when one object changes state, all its dependents are notified and updated automatically.
+
+**Problem in our design.** When a payment is matched (UC-16), the system must: cancel the pending reminders (step 5, FR-13), notify the assigned employee in the inbox (step 6, FR-15), complete the cancellation of a subscription pending settlement (step 7, FR-07) and write the audit entry (step 8, FR-03). Similar reactions happen when an invoice becomes overdue (ext. 4a) or a payment does not match (ext. 3a, 3b). In Submission 2 `PaymentController` called all those components directly, so it had 5 repositories and every new reaction meant modifying it.
+
+**Why Observer.** The payment controller only needs to say *"invoice X has been paid"*. Who reacts, and how, is the responsibility of each listener. New reactions (for example, notifying the external accountant) are added by subscribing a new listener, without touching `PaymentController` (open/closed principle).
+
+**How it is applied.**
+
+![Observer](../img/patterns/pattern_observer.png)
+
+| Role | Class |
+| --- | --- |
+| Subject | `InvoiceEventPublisher` (`subscribe`, `unsubscribe`, `publish`) |
+| Event | `InvoiceEvent` with `InvoiceEventType`: `INVOICE_PAID`, `INVOICE_OVERDUE`, `AMOUNT_MISMATCH`, `PAYMENT_UNMATCHED` |
+| Observer | `InvoiceEventListener.onInvoiceEvent(event)` |
+| Concrete observers | `ReminderCancellationListener` (step 5), `InboxNotificationListener` (step 6, ext. 3a, 3b, 4a), `SubscriptionSettlementListener` (step 7), `AuditLogListener` (step 8) |
+| Publishers | `PaymentController.processPaymentEvent()` and `PaymentController.markOverdueInvoices()` |
+
+The listeners are registered once at start-up. They run in the same transaction as the payment, so if one fails the whole update is reverted and the payment event is processed again later (UC-16 ext. 1a).
+
+**Consequences.** (+) `PaymentController` only depends on the publisher. (+) Each listener is small and testable. (+) Easy to extend. (−) The order of execution is not explicit; none of our listeners depends on another, and the audit listener is registered last so it records the final state.
+
+### 5.2 State — subscription lifecycle
+
+**Intent (GoF):** allow an object to alter its behaviour when its internal state changes; the object will appear to change its class.
+
+**Problem in our design.** A subscription can be `ACTIVE`, `PAUSED`, `CANCELLATION_PENDING_SETTLEMENT` or `CANCELLED`, and every operation depends on that status: an active subscription can be paused, modified or cancelled; a paused one can be resumed; one pending settlement cannot be modified and becomes cancelled when the last invoice is paid (UC-02 ext. 7a3); a cancelled one accepts nothing, and only active subscriptions generate invoices (FR-06, FR-07). In Submission 2 these rules would have been `if/switch` blocks on `status` repeated in `pause()`, `cancel()`, `generateMonthlyInvoice()` and in the UI.
+
+**Why State.** Each status becomes a class that implements the operations that make sense for it. UC-02 ext. 4a (*"the chosen action does not apply to the current status: the system offers only the actions that apply"*) is solved directly with `availableActions()`, which is also what decides the buttons of wireframe W-02.
+
+**How it is applied.**
+
+![State](../img/patterns/pattern_state.png)
+
+* Context: `Subscription`, which delegates `modifyTerms()`, `pause()`, `resume()`, `cancel()`, `onLastUnpaidInvoicePaid()`, `generatesInvoices()` and `availableActions()` to its `state`.
+* States: `ActiveState`, `PausedState`, `CancellationPendingSettlementState`, `CancelledState`. Transitions are done by the states themselves with `subscription.changeState(...)`.
+* Persistence: the `status` attribute (enum) is **kept** and updated on every transition, so the column `subscriptions.status` of the ER diagram does not change. When a subscription is loaded, `SubscriptionState.from(status)` restores the state object.
+* `SubscriptionSettlementListener` (Observer) calls `onLastUnpaidInvoicePaid()`, so both patterns work together for UC-16 step 7.
+
+| State | modifyTerms | pause | resume | cancel | generatesInvoices |
+| --- | --- | --- | --- | --- | --- |
+| Active | ✔ | → Paused | ✖ | → Pending settlement / Cancelled | yes |
+| Paused | ✔ | ✖ | → Active | → Pending settlement / Cancelled | no |
+| Cancellation pending settlement | ✖ | ✖ | ✖ | ✖ | no (→ Cancelled when the last invoice is paid) |
+| Cancelled | ✖ | ✖ | ✖ | ✖ | no |
+
+**Consequences.** (+) No conditional logic on the status spread through the code. (+) Invalid transitions are impossible. (+) UI and business rules use the same `availableActions()`. (−) Four small classes instead of one enum.
+
+### 5.3 Strategy — dashboard export formats
+
+**Intent (GoF):** define a family of algorithms, encapsulate each one, and make them interchangeable, so that the algorithm varies independently from the clients that use it.
+
+**Problem in our design.** UC-10 lets the administrator export the dashboard in **CSV or PDF** (step 2), and the exported figures must always match the figures on the screen (minimal guarantee). In Submission 2, `DashboardController.exportFigures(user, figures, format : String)` would need an `if (format.equals("CSV")) ... else ...` with both algorithms inside.
+
+**Why Strategy.** Each format is an interchangeable algorithm chosen at runtime by the user (dialog W-10). The controller only passes the same `DashboardFigures` object to the chosen strategy, which guarantees that every format exports the same data.
+
+**How it is applied.**
+
+![Strategy](../img/patterns/pattern_strategy.png)
+
+* Strategy: `ExportStrategy` (`getFormat()`, `export(figures)`). Concrete strategies: `CsvExportStrategy` and `PdfExportStrategy` (which reuses the `PdfGenerator` adapter).
+* Context: `DashboardController`, which receives every available strategy and indexes them by `ExportFormat`.
+* `DashboardFigures` replaces the `Map<String, Double>` of Submission 2, so the figures are typed and include the period and generation date written in the file (UC-10 step 4).
+
+**Consequences.** (+) A new format (e.g. XLSX) is one new class. (+) Each format can be tested alone. (−) The client (the dialog) must know the list of formats, which comes from `ExportFormat`.
