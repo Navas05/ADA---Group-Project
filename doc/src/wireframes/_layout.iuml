@@ -1,0 +1,96 @@
+' ============================================================
+'  TurbineH Invoicing & Subscription System
+'  Wireframes - Common layout (PlantUML Salt)
+'  Submission 3 - Issue #45 (UI style guide and common layout)
+'
+'  Every screen includes this file so that all the wireframes
+'  share the same top bar and the same side menu:
+'
+'    !include _layout.iuml
+'    salt
+'    $open("Laura Gómez", "Employee", "inbox")
+'       ... content of the screen ...
+'    $close()
+'
+'  $role    : "Employee" | "Administrator" | "Superadministrator"
+'  $active  : key of the highlighted menu entry
+'             inbox | clients | payments | newinv |
+'             global | import | dashboard |
+'             params | roles | audit
+'  The side menu only shows the entries allowed for the role
+'  (FR-02): an Employee never sees ADMINISTRATION or SETTINGS.
+' ============================================================
+
+' Menu entry: highlighted (bold + blue) when it is the active one
+!function $it($key, $icon, $label, $active)
+!if ($key == $active)
+!return "<b><color:#1F4E79><&" + $icon + "> " + $label + "</color></b>"
+!else
+!return "<&" + $icon + "> " + $label
+!endif
+!endfunction
+
+' Top bar: product name, global search, notifications, user and sign out
+!procedure $topbar($user, $role)
+{* <b>TurbineH Billing</b> | <&magnifying-glass> Search clients or invoices | <&bell> 3 | <&person> $user · $role | <&account-logout> Sign out }
+!endprocedure
+
+' Side menu, grouped by role (each role includes the previous one)
+!procedure $menu($role, $active)
+{
+<b>MY WORK
+$it("inbox", "inbox", "Daily inbox", $active)
+$it("clients", "people", "My clients", $active)
+$it("payments", "dollar", "Payment tracking", $active)
+$it("newinv", "plus", "New one-off invoice", $active)
+!if ($role != "Employee")
+..
+<b>ADMINISTRATION
+$it("global", "globe", "All clients & invoices", $active)
+$it("import", "data-transfer-upload", "Import clients (CSV)", $active)
+$it("dashboard", "bar-chart", "Financial dashboard", $active)
+!endif
+!if ($role == "Superadministrator")
+..
+<b>SETTINGS
+$it("params", "cog", "Global parameters", $active)
+$it("roles", "key", "Users & roles", $active)
+$it("audit", "list", "Modification log", $active)
+!endif
+}
+!endprocedure
+
+' Opens the application frame (top bar + side menu + content column)
+!procedure $open($user, $role, $active)
+{+
+$topbar($user, $role)
+{
+$menu($role, $active) | {
+!endprocedure
+
+' Closes the frame opened with $open()
+!procedure $close()
+}
+}
+}
+!endprocedure
+
+' Page heading with a breadcrumb
+!procedure $heading($title, $crumb)
+<size:16><b>$title</b></size>
+<color:#6B7280>$crumb</color>
+!endprocedure
+
+' Feedback banners (Nielsen: visibility of system status)
+!function $ok($text)
+!return "<back:#DCFCE7><color:#166534> <&check> " + $text + " </color></back>"
+!endfunction
+!function $warn($text)
+!return "<back:#FEF3C7><color:#92400E> <&warning> " + $text + " </color></back>"
+!endfunction
+!function $error($text)
+!return "<back:#FEE2E2><color:#991B1B> <&x> " + $text + " </color></back>"
+!endfunction
+!function $badge($text, $color)
+!return "<back:" + $color + "> " + $text + " </back>"
+!endfunction
