@@ -219,3 +219,45 @@ The listeners are registered once at start-up. They run in the same transaction 
 * `DashboardFigures` replaces the `Map<String, Double>` of Submission 2, so the figures are typed and include the period and generation date written in the file (UC-10 step 4).
 
 **Consequences.** (+) A new format (e.g. XLSX) is one new class. (+) Each format can be tested alone. (−) The client (the dialog) must know the list of formats, which comes from `ExportFormat`.
+
+\newpage
+
+## 6. Whole class diagram with the patterns (overview)
+
+The following diagram integrates the eight patterns in the class diagram of Submission 2. To keep it readable, attributes and methods are hidden (they are in the detailed diagrams of sections 3-5 and in `class_diagram.pu`) and **each pattern has its own colour**. White classes are unchanged from Submission 2.
+
+![Whole class diagram with patterns](../img/class_diagram_patterns.svg)
+
+How the patterns collaborate in the main flows:
+
+* **UC-03 Create and issue a one-off invoice:** `InvoiceView` → `InvoiceController` builds the invoice with **`InvoiceBuilder`** (values from **`SystemConfiguration`**) → `InvoiceIssuingFacade` (**Facade**) → `PdfGenerator` / `MessageSender` (**Adapters**) → audit log.
+* **FR-06 Monthly invoices:** `SchedulerJob` → `Subscription.generatesInvoices()` (**State**) → `Subscription.generateMonthlyInvoice()` (**Builder**) → **Facade**.
+* **UC-16 Payment received:** `PaymentWebhookEndpoint` → `PaymentController` → `StripePaymentAdapter` (**Adapter**) → `InvoiceEventPublisher` (**Observer**) → `SubscriptionSettlementListener` → `Subscription.onLastUnpaidInvoicePaid()` (**State**).
+* **UC-04 / UC-05 Employee queries:** controllers read invoices through `InvoiceRepositoryProtectionProxy` (**Proxy**).
+* **UC-10 Export:** `DashboardController` → `ExportStrategy` (**Strategy**).
+
+## 7. Changes made to the Submission 2 models
+
+| Model | Change | Reason |
+| --- | --- | --- |
+| Domain class diagram | `Invoice` constructors protected; new `InvoiceBuilder`. | Builder |
+| Domain class diagram | `Subscription` gets `state : SubscriptionState`, `resume()`, `onLastUnpaidInvoicePaid()`, `availableActions()`; new `SubscriptionState` hierarchy and `SubscriptionAction` enum. `status` is kept. | State |
+| Domain class diagram | New `InvoiceEvent` and `InvoiceEventType`. | Observer |
+| Application class diagram | New `SystemConfiguration`, `InvoiceIssuingFacade`, `IssueResult`, `RepositoryFactory`, `InvoiceEventPublisher` + listeners, `ExportStrategy` + strategies, `DashboardFigures`, `ExportFormat`. | Singleton, Facade, Proxy, Observer, Strategy |
+| Application class diagram | `InvoiceController` and `PaymentController` lose direct dependencies (PDF, messages, tasks, audit) in favour of the facade and the publisher. | Facade, Observer |
+| Infrastructure | New `InvoiceRepositoryProtectionProxy`; adaptees (`SmtpMailClient`, `WhatsAppCloudClient`, `StripeClient`) made explicit. | Proxy, Adapter |
+| Physical ER diagram | **No change**: states are stored in the existing `status` columns and parameters in `system_parameters`. | Criterion 3 |
+| Sequence diagrams | Still valid. In UC-03 sequence 2, the calls to PDF, messages and audit are now grouped behind `InvoiceIssuingFacade.issue()`; this is documented in the consistency review instead of redrawing the diagram. | Facade |
+
+## 8. Summary
+
+| Pattern | Family | Main benefit for TurbineH |
+| --- | --- | --- |
+| Singleton | Creational | The same business rules for every invoice and reminder (UC-11). |
+| Builder | Creational | No invoice can exist in an invalid state (UC-03). |
+| Adapter | Structural | Provider-agnostic messaging and payments (FR-12, FR-14). |
+| Facade | Structural | One issuing process for manual, monthly and scheduled invoices. |
+| Proxy | Structural | Client data protected and every denied access logged (NFR-04). |
+| Observer | Behavioral | Payments trigger every reaction without coupling (UC-16). |
+| State | Behavioral | Subscription rules in one place, reused by the UI (UC-02, FR-07). |
+| Strategy | Behavioral | Interchangeable export formats (UC-10). |

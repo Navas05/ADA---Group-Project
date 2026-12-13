@@ -1,0 +1,270 @@
+@startuml class_diagram_patterns
+' ============================================================
+'  TurbineH Invoicing & Subscription System
+'  WHOLE class diagram with design patterns (overview)
+'  Submission 3 - Issue #55
+'  Starting point: class_diagram.pu + class_diagram_application.pu
+'  (Submission 2). Members are hidden here; every pattern has
+'  its detailed diagram with code in doc/src/patterns/.
+'  Colours: one colour per pattern (see legend).
+' ============================================================
+hide circle
+set separator none
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 25
+skinparam ranksep 45
+hide members
+show <<boundary>> methods
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor #2B3E6A
+    FontColor #000000
+}
+skinparam class<<Singleton>> {
+    BackgroundColor #FDE68A
+}
+skinparam class<<Builder>> {
+    BackgroundColor #FED7AA
+}
+skinparam class<<Adapter>> {
+    BackgroundColor #BBF7D0
+}
+skinparam class<<Adaptee>> {
+    BackgroundColor #DCFCE7
+}
+skinparam class<<Facade>> {
+    BackgroundColor #BFDBFE
+}
+skinparam class<<Proxy>> {
+    BackgroundColor #E9D5FF
+}
+skinparam class<<Observer>> {
+    BackgroundColor #FBCFE8
+}
+skinparam class<<State>> {
+    BackgroundColor #A5F3FC
+}
+skinparam class<<Strategy>> {
+    BackgroundColor #FECACA
+}
+skinparam note {
+    BackgroundColor #FDE2B8
+    BorderColor #2B3E6A
+}
+skinparam arrow {
+    Color #2B3E6A
+}
+
+title TurbineH - Whole class diagram with design patterns (overview)
+
+package "com.turbineh.presentation" {
+  class LoginView <<boundary>>
+  class InboxView <<boundary>>
+  class InvoiceView <<boundary>>
+  class SubscriptionView <<boundary>>
+  class PaymentTrackingView <<boundary>>
+  class MessageView <<boundary>>
+  class AdministrationView <<boundary>>
+  class SettingsView <<boundary>>
+  class PaymentWebhookEndpoint <<boundary>>
+}
+
+package "com.turbineh.application" {
+  class AuthController <<control>>
+  class InboxController <<control>>
+  class InvoiceController <<control>>
+  class SubscriptionController <<control>>
+  class PaymentController <<control>>
+  class MessageController <<control>>
+  class ClientAdminController <<control>>
+  class DashboardController <<control>>
+  class SettingsController <<control>>
+  class SchedulerJob <<control>>
+
+  class SystemConfiguration <<Singleton>>
+  class InvoiceIssuingFacade <<Facade>>
+  class RepositoryFactory <<Proxy>>
+
+  class InvoiceEventPublisher <<Observer>>
+  interface InvoiceEventListener <<Observer>>
+  class ReminderCancellationListener <<Observer>>
+  class InboxNotificationListener <<Observer>>
+  class SubscriptionSettlementListener <<Observer>>
+  class AuditLogListener <<Observer>>
+
+  interface ExportStrategy <<Strategy>>
+  class CsvExportStrategy <<Strategy>>
+  class PdfExportStrategy <<Strategy>>
+}
+
+package "com.turbineh.domain" {
+  class User
+  class Session
+  class Client
+  class ClientAssignment
+  class Subscription <<State>>
+  interface SubscriptionState <<State>>
+  class ActiveState <<State>>
+  class PausedState <<State>>
+  class CancellationPendingSettlementState <<State>>
+  class CancelledState <<State>>
+  abstract class Invoice
+  class OneOffInvoice
+  class RecurringInvoice
+  class InvoiceLine
+  class InvoiceBuilder <<Builder>>
+  class Payment
+  class Reminder
+  class MessageDelivery
+  class InboxTask
+  class SystemParameter
+  class AuditLogEntry
+  class InvoiceEvent
+
+  interface InvoiceRepository <<interface>>
+  interface UserRepository <<interface>>
+  interface ClientRepository <<interface>>
+  interface PaymentRepository <<interface>>
+  interface MessageRepository <<interface>>
+  interface TaskRepository <<interface>>
+  interface ParameterRepository <<interface>>
+  interface AuditLogRepository <<interface>>
+  interface PaymentGateway <<interface>>
+  interface MessageSender <<interface>>
+  interface PdfGenerator <<interface>>
+}
+
+package "com.turbineh.infrastructure" {
+  class MySqlDatabaseAdapter
+  class InvoiceRepositoryProtectionProxy <<Proxy>>
+  class StripePaymentAdapter <<Adapter>>
+  class EmailAdapter <<Adapter>>
+  class WhatsAppAdapter <<Adapter>>
+  class CorporatePdfAdapter <<Adapter>>
+}
+
+package "External libraries" {
+  class StripeClient <<Adaptee>>
+  class SmtpMailClient <<Adaptee>>
+  class WhatsAppCloudClient <<Adaptee>>
+}
+
+' ---------- Boundaries -> controls ----------
+LoginView ..> AuthController
+InboxView ..> InboxController
+InvoiceView ..> InvoiceController
+SubscriptionView ..> SubscriptionController
+PaymentTrackingView ..> PaymentController
+MessageView ..> MessageController
+AdministrationView ..> ClientAdminController
+AdministrationView ..> DashboardController
+SettingsView ..> SettingsController
+PaymentWebhookEndpoint ..> PaymentController
+
+' ---------- Singleton ----------
+SettingsController ..> SystemConfiguration : reload()
+InvoiceController ..> SystemConfiguration
+MessageController ..> SystemConfiguration
+SchedulerJob ..> SystemConfiguration
+SystemConfiguration --> ParameterRepository
+ParameterRepository ..> SystemParameter
+
+' ---------- Builder ----------
+InvoiceController ..> InvoiceBuilder : director
+Subscription ..> InvoiceBuilder : director (FR-06)
+InvoiceBuilder ..> OneOffInvoice : <<create>>
+InvoiceBuilder ..> RecurringInvoice : <<create>>
+Invoice <|-- OneOffInvoice
+Invoice <|-- RecurringInvoice
+Invoice "1" *-- "1..*" InvoiceLine
+
+' ---------- Facade ----------
+InvoiceController --> InvoiceIssuingFacade
+SchedulerJob --> InvoiceIssuingFacade
+InvoiceIssuingFacade --> InvoiceRepository
+InvoiceIssuingFacade --> PdfGenerator
+InvoiceIssuingFacade --> MessageController
+InvoiceIssuingFacade --> TaskRepository
+InvoiceIssuingFacade --> AuditLogRepository
+
+' ---------- Proxy ----------
+RepositoryFactory ..> InvoiceRepositoryProtectionProxy : <<create>>
+InvoiceRepository <|.. InvoiceRepositoryProtectionProxy
+InvoiceRepository <|.. MySqlDatabaseAdapter
+InvoiceRepositoryProtectionProxy --> InvoiceRepository : real
+PaymentController ..> RepositoryFactory
+MessageController ..> RepositoryFactory
+
+' ---------- Adapter ----------
+PaymentGateway <|.. StripePaymentAdapter
+MessageSender <|.. EmailAdapter
+MessageSender <|.. WhatsAppAdapter
+PdfGenerator <|.. CorporatePdfAdapter
+StripePaymentAdapter --> StripeClient
+EmailAdapter --> SmtpMailClient
+WhatsAppAdapter --> WhatsAppCloudClient
+PaymentController --> PaymentGateway
+MessageController "1" o-- "1..*" MessageSender
+UserRepository <|.. MySqlDatabaseAdapter
+ClientRepository <|.. MySqlDatabaseAdapter
+PaymentRepository <|.. MySqlDatabaseAdapter
+MessageRepository <|.. MySqlDatabaseAdapter
+TaskRepository <|.. MySqlDatabaseAdapter
+ParameterRepository <|.. MySqlDatabaseAdapter
+AuditLogRepository <|.. MySqlDatabaseAdapter
+
+' ---------- Observer ----------
+PaymentController --> InvoiceEventPublisher : publish()
+InvoiceEventPublisher "1" o-- "0..*" InvoiceEventListener
+InvoiceEventListener <|.. ReminderCancellationListener
+InvoiceEventListener <|.. InboxNotificationListener
+InvoiceEventListener <|.. SubscriptionSettlementListener
+InvoiceEventListener <|.. AuditLogListener
+InvoiceEventPublisher ..> InvoiceEvent
+SubscriptionSettlementListener ..> Subscription : onLastUnpaidInvoicePaid()
+
+' ---------- State ----------
+SubscriptionController ..> Subscription
+Subscription --> "1" SubscriptionState : state
+SubscriptionState <|.. ActiveState
+SubscriptionState <|.. PausedState
+SubscriptionState <|.. CancellationPendingSettlementState
+SubscriptionState <|.. CancelledState
+
+' ---------- Strategy ----------
+DashboardController "1" o-- "1..*" ExportStrategy
+ExportStrategy <|.. CsvExportStrategy
+ExportStrategy <|.. PdfExportStrategy
+PdfExportStrategy --> PdfGenerator
+
+' ---------- Domain model (Submission 2) ----------
+User "1" *-- "0..*" Session
+Client "1" --> "0..*" ClientAssignment
+ClientAssignment "0..*" --> "1" User
+Client "1" --> "0..1" Subscription
+Subscription "1" --> "0..*" RecurringInvoice
+Client "1" --> "0..*" Invoice
+Invoice "0..1" --> "0..*" Payment
+Invoice "1" o-- "0..*" Reminder
+Reminder "0..1" --> "0..*" MessageDelivery
+User "0..1" --> "0..*" InboxTask
+User "0..1" --> "0..*" AuditLogEntry
+
+' ---------- Every control checks permissions (UC-18) ----------
+InvoiceController ..> AuthController : checkPermission()
+
+legend right
+  <b>Design patterns</b> (detail + code in doc/src/patterns/)
+  <back:#FDE68A>   </back> Singleton: SystemConfiguration
+  <back:#FED7AA>   </back> Builder: InvoiceBuilder
+  <back:#BBF7D0>   </back> Adapter: Stripe / Email / WhatsApp / PDF adapters
+  <back:#BFDBFE>   </back> Facade: InvoiceIssuingFacade
+  <back:#E9D5FF>   </back> Proxy: InvoiceRepositoryProtectionProxy
+  <back:#FBCFE8>   </back> Observer: InvoiceEventPublisher + listeners
+  <back:#A5F3FC>   </back> State: Subscription + SubscriptionState
+  <back:#FECACA>   </back> Strategy: ExportStrategy (CSV / PDF)
+  White classes: unchanged from Submission 2
+endlegend
+@enduml
