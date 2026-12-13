@@ -1,0 +1,31 @@
+@startuml wf_03b_invoice_summary
+' Submission 3 - Issue #46 - Wireframe W-03b (UC-03 steps 6-7)
+!include _layout.iuml
+title W-03b · Invoice summary and confirmation
+caption UC-03 · steps 6-7 and extensions 7a (draft), 7b (future issue date)
+salt
+$open("Laura Gómez", "Employee", "newinv")
+$heading("Review invoice", "Invoices > New one-off invoice · Step 2 of 2: Review and issue")
+{+
+<b>INVOICE (number assigned when issued)</b> | . | <b>TurbineH</b>
+Bill to: <b>Eólica Norte S.L.</b> · B12345678 | . | Issue date: 03/12/2026
+Av. del Viento 12, 50001 Zaragoza | . | Due date: 08/12/2026
+--
+{#
+ <b>Concept | <b>Qty | <b>Unit price | <b>Total
+ Brain OS onboarding workshop | 1 | 800.00 € | 800.00 €
+ Extra user licences | 4 | 45.00 € | 180.00 €
+}
+. | Taxable base | 980.00 €
+. | VAT 21 % | 205.80 €
+. | <b>Total | <b>1,185.80 €
+}
+{^"What happens when you click Issue"
+<&check> A sequential number is assigned (e.g. 2026-000132)
+<&check> The corporate PDF is generated
+<&check> It is sent by <b>Email</b> and <b>WhatsApp</b> (the client has consented to both)
+<&check> Reminders are scheduled: day 3, day 5, then every 2-3 days while overdue
+}
+{ [ <&chevron-left> Back to edit ] | [ <&document> Save as draft ] | [ <&clock> Schedule issue ] | [ <b><&check> Issue and send</b> ] }
+$close()
+@enduml

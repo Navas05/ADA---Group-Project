@@ -1,0 +1,28 @@
+@startuml wf_04b_invoice_detail
+' Submission 3 - Issue #46 - Wireframe W-04b (UC-04 step 8)
+!include _layout.iuml
+title W-04b · Invoice detail and history
+caption UC-04 · step 8 (payment events, delivery log, reminders and PDF) · entry point to UC-05
+salt
+$open("Laura Gómez", "Employee", "payments")
+$heading("Invoice 2026-000124", "Payment tracking > 2026-000124")
+{/ <b>Summary | Payments | Messages & reminders | PDF }
+{^"Invoice"
+Client | Eólica Norte S.L.
+Type | Recurring (November 2026)
+Amount | 1,452.00 € (VAT included)
+Due date | 28/11/2026
+Status | $badge("OVERDUE · 5 days", "#FECACA")
+}
+{^"History"
+{#
+ <b>Date | <b>Event
+ 23/11 10:00 | Issued (2026-000124) and PDF generated
+ 23/11 10:01 | Email delivered
+ 29/11 00:05 | Marked as overdue (no payment received)
+ 01/12 09:00 | Reminder 1 sent by email
+}
+}
+{ [ <&data-transfer-download> Download PDF ] | [ <&envelope-closed> Manage messages ] | [ <&chevron-left> Back to list ] }
+$close()
+@enduml

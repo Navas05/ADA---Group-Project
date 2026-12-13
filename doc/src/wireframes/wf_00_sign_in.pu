@@ -1,0 +1,31 @@
+@startuml wf_00_sign_in
+' Submission 3 - Issue #46 - Wireframe W-00 (UC-18)
+!include _layout.iuml
+title W-00 · Sign in
+caption UC-18 Authenticate & Check User Permissions · steps 2-6 and extensions 3a, 4a, 5a, 5b
+salt
+{+
+{* <b>TurbineH Billing</b> }
+.
+{
+. | . | {^"<b>Sign in to TurbineH Billing</b>"
+Use your company account (<b>@turbineh.com</b>)
+.
+Company email
+"laura.gomez@turbineh.com     "
+Password
+"****************             "
+[X] Keep me signed in on this device
+.
+[      <&account-login> Sign in      ]
+.
+$error("Invalid email or password")
+<color:#6B7280><i>Shown for ext. 5a (never says which field is wrong)</i></color>
+$warn("Only TurbineH company accounts can sign in")
+<color:#6B7280><i>Shown for ext. 4a (email outside @turbineh.com)</i></color>
+<color:#6B7280>Forgot your password? Contact the Superadministrator.</color>
+} | . | .
+}
+.
+}
+@enduml

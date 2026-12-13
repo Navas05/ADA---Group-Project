@@ -1,0 +1,25 @@
+@startuml wf_03c_invoice_issued
+' Submission 3 - Issue #46 - Wireframe W-03c (UC-03 step 12)
+!include _layout.iuml
+title W-03c · Invoice issued (result and delivery status)
+caption UC-03 · steps 8-12 and extensions 9a (PDF failed), 10a (delivery failed)
+salt
+$open("Laura Gómez", "Employee", "newinv")
+$heading("Invoice 2026-000132", "Invoices > 2026-000132")
+$ok("Invoice 2026-000132 issued and sent to Eólica Norte S.L.")
+{^"Delivery status"
+{#
+ <b>Channel | <b>Sent at | <b>Status
+ <&envelope-closed> Email | 03/12/2026 10:42 | $badge("DELIVERED", "#BBF7D0")
+ <&phone> WhatsApp | 03/12/2026 10:42 | $badge("PENDING CONFIRMATION", "#FDE68A")
+}
+}
+{^"Next reminders"
+06/12/2026 · Email + WhatsApp
+08/12/2026 · Email + WhatsApp
+}
+{ [ <&data-transfer-download> Download PDF ] | [ <&envelope-closed> Manage messages ] | [ <&inbox> Back to inbox ] }
+.
+$warn("Ext. 9a/10a: Invoice issued but not delivered. A task has been added to your inbox to resend it.")
+$close()
+@enduml

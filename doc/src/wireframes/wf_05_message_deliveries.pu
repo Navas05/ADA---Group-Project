@@ -1,0 +1,31 @@
+@startuml wf_05_message_deliveries
+' Submission 3 - Issue #46 - Wireframe W-05 (UC-05 + UC-15)
+!include _layout.iuml
+title W-05 · Messages and reminders of an invoice
+caption UC-05 Manage Message Deliveries · steps 3-8, extensions 4a "Resend now" (UC-15), 4b, 5a, 5b
+salt
+$open("Laura Gómez", "Employee", "payments")
+$heading("Messages · 2026-000129 (Hidro Tajo S.L.)", "Payment tracking > 2026-000129 > Messages & reminders")
+{^"Delivery history"
+{#
+ <b>Type | <b>Channel | <b>Date | <b>Status | .
+ Invoice | Email | 27/11 12:10 | $badge("DELIVERED", "#BBF7D0") | .
+ Invoice | WhatsApp | 27/11 12:10 | $badge("FAILED", "#FECACA") | [ Resend now ]
+}
+}
+{^"Scheduled reminders"
+{#
+ <b>Date | <b>Channels | <b>Status | .
+ 04/12/2026 09:00 | Email | Pending | { [ Reschedule ] | [ Cancel ] }
+ 06/12/2026 09:00 | Email | Pending | { [ Reschedule ] | [ Cancel ] }
+}
+}
+{+
+<b>Reschedule reminder</b>
+New date and time | "07/12/2026 " | "10:00 "
+Channels | [X] Email | [ ] WhatsApp <color:#6B7280>(not consented by this client)</color>
+{ [ Cancel ] | [ <&check> Save new date ] }
+}
+<color:#6B7280><i>Ext. 3a: if the invoice is paid only "Resend copy of the invoice" is offered. Ext. 5b: a past date shows "Choose a future date".</i></color>
+$close()
+@enduml
