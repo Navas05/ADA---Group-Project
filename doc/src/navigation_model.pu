@@ -1,0 +1,142 @@
+@startuml navigation_model
+' ============================================================
+'  TurbineH Invoicing & Subscription System
+'  Navigation model (UML state machine diagram)
+'  Submission 3 - Issue #48
+'
+'  Nodes       = screens / dialogs of the wireframes (W-xx)
+'  Transitions = user actions (buttons, links, menu entries)
+'  [guards]    = conditions: role (FR-02), client scope, data
+'  The side menu (_layout.iuml) is available from every screen
+'  of the workspace, so it is drawn once per menu entry from
+'  the composite state "Workspace".
+' ============================================================
+
+hide empty description
+skinparam shadowing false
+skinparam state {
+    BackgroundColor #FFFFFF
+    BorderColor #2B3E6A
+    FontColor #000000
+    ArrowColor #2B3E6A
+}
+skinparam note {
+    BackgroundColor #FDE2B8
+    BorderColor #2B3E6A
+}
+
+title TurbineH - Navigation model (screens, transitions and guard conditions)
+
+[*] --> SignIn : open the application
+
+state "W-00 Sign in" as SignIn
+SignIn --> SignIn : Sign in\n[invalid credentials or\nemail not @turbineh.com]\n/ show error (UC-18 4a, 5a)
+SignIn --> Inbox : Sign in\n[valid credentials and role assigned]
+
+state "Workspace (top bar + side menu)" as Workspace {
+
+  state "Employee area (every role)" as EmployeeArea {
+    state "W-01 Daily inbox" as Inbox
+    state "W-02 Client and subscription" as Subscription
+    state "Cancel confirmation" as CancelDialog
+    state "W-03a New one-off invoice" as InvoiceForm
+    state "W-03b Invoice summary" as InvoiceSummary
+    state "W-03c Invoice issued" as InvoiceIssued
+    state "W-04a Payment tracking" as Payments
+    state "W-04b Invoice detail" as InvoiceDetail
+    state "W-05 Messages and reminders" as Messages
+    state "Reschedule dialog" as RescheduleDialog
+
+    Inbox --> InvoiceDetail : Track payment\n[task has an invoice]
+    Inbox --> Messages : Manage messages\n[task has an invoice]
+    Inbox --> InvoiceForm : New one-off invoice
+    Inbox --> Subscription : Subscription\n[client has a subscription]
+    Inbox --> Inbox : Mark as resolved / Refresh\n[task no longer valid] / message (UC-01 5a)
+
+    Subscription --> Subscription : Save new terms / Pause / Resume\n[action in state.availableActions()]
+    Subscription --> CancelDialog : Cancel subscription\n[state allows cancel]
+    CancelDialog --> Subscription : Confirm / Keep subscription
+
+    InvoiceForm --> InvoiceForm : Review invoice\n[validation errors] (UC-03 5a)
+    InvoiceForm --> InvoiceSummary : Review invoice\n[data valid]
+    InvoiceForm --> Inbox : Cancel
+    InvoiceForm --> Inbox : Save as draft / message
+    InvoiceSummary --> InvoiceForm : Back to edit
+    InvoiceSummary --> InvoiceIssued : Issue and send
+    InvoiceSummary --> Inbox : Save as draft /\nSchedule issue
+    InvoiceIssued --> Messages : Manage messages
+    InvoiceIssued --> Inbox : Back to inbox
+
+    Payments --> Payments : Search / filters\n[no results] keep filters (UC-04 6a)
+    Payments --> InvoiceDetail : select invoice
+    InvoiceDetail --> Payments : Back to list
+    InvoiceDetail --> Messages : Manage messages
+
+    Messages --> RescheduleDialog : Reschedule\n[reminder pending and invoice not paid]
+    RescheduleDialog --> Messages : Save new date [date in the future\nand channels consented] / Cancel
+    Messages --> Messages : Resend now (UC-15) /\nCancel reminder
+    Messages --> InvoiceDetail : back
+  }
+
+  state "Administration area" as AdminArea {
+    state "W-06 All clients & invoices" as Global
+    state "W-07 Assign clients dialog" as AssignDialog
+    state "W-08a Import: upload" as ImportUpload
+    state "W-08b Import: preview and report" as ImportPreview
+    state "W-09 Financial dashboard" as Dashboard
+    state "W-10 Export dialog" as ExportDialog
+
+    Global --> AssignDialog : Assign / unassign selected\n[at least 1 client selected]
+    AssignDialog --> Global : Confirm / Cancel
+    Global --> Subscription : Open client\n(admin acts on any client)
+    Global --> InvoiceDetail : Open invoice
+
+    ImportUpload --> ImportUpload : Check file\n[invalid CSV] (UC-08 5a)
+    ImportUpload --> ImportPreview : Check file [valid structure]
+    ImportPreview --> ImportUpload : Fix the file
+    ImportPreview --> ImportPreview : Import valid rows / show final report
+    ImportPreview --> Global : Cancel import / go to clients
+
+    Dashboard --> Dashboard : change period type / period
+    Dashboard --> ExportDialog : Export
+    ExportDialog --> Dashboard : Generate file / Cancel
+  }
+
+  state "Settings area" as SettingsArea {
+    state "W-11 Global parameters" as Params
+    state "W-12 Users & roles" as Roles
+    state "W-13 Modification log" as Audit
+
+    Params --> Params : Save [values valid] /\nshow errors [invalid] (UC-11 5a)
+    Roles --> Roles : Change role / Confirm
+    Audit --> Audit : Filter / select entry /\nBack to the log
+  }
+}
+
+' ---- Side menu entries (available from any screen of the workspace) ----
+Workspace --> Inbox : menu "Daily inbox"
+Workspace --> Subscription : menu "My clients"
+Workspace --> Payments : menu "Payment tracking"
+Workspace --> InvoiceForm : menu "New one-off invoice"
+Workspace --> Global : menu "All clients & invoices"\n[role >= Administrator]
+Workspace --> ImportUpload : menu "Import clients"\n[role >= Administrator]
+Workspace --> Dashboard : menu "Financial dashboard"\n[role >= Administrator]
+Workspace --> Params : menu "Global parameters"\n[role = Superadministrator]
+Workspace --> Roles : menu "Users & roles"\n[role = Superadministrator]
+Workspace --> Audit : menu "Modification log"\n[role = Superadministrator]
+Workspace --> SignIn : Sign out /\nsession expired
+
+note bottom of Workspace
+  Guard conditions come from FR-02 / UC-18:
+  * the menu only shows the entries of the
+    user's role, and the server checks the
+    role again (protection proxy + checkPermission)
+  * client screens only open clients inside
+    the user's scope (Employee: assigned clients)
+  * any screen whose role or client scope is not
+    allowed shows "You do not have permission" (UC-18 8a)
+  There are no dead ends: every screen can go
+  back to the inbox through the side menu.
+end note
+
+@enduml
