@@ -1,0 +1,29 @@
+@startuml wf_08a_import_upload
+' Submission 3 - Issue #47 - Wireframe W-08a (UC-08 steps 3-5)
+!include _layout.iuml
+title W-08a · Import clients from CSV (step 1: upload)
+caption UC-08 Import Clients in Bulk via CSV · steps 3-5 and extension 5a
+salt
+$open("Marta Ruiz", "Administrator", "import")
+$heading("Import clients (CSV)", "Administration > Import clients · Step 1 of 3: Upload file")
+{^"Expected format"
+UTF-8, separator <b>;</b> , first row with the column names
+{#
+ <b>Column | <b>Mandatory | <b>Example
+ company_name | yes | Eólica Norte S.L.
+ tax_id | yes | B12345678
+ email | yes | billing@eolicanorte.es
+ address, city, business_area | yes | Av. del Viento 12; Zaragoza; Wind
+ phone, whatsapp_consent | no | +34 600 000 000; yes
+ monthly_fee | no (only with subscription) | 1200.00
+}
+[ <&data-transfer-download> Download CSV template ]
+}
+{^"File"
+"clients_dec2026.csv          " | [ <&folder> Choose file ]
+Assign the new clients to | ^(nobody for now)^
+}
+{ [ Cancel ] | [ Check file <&chevron-right> ] }
+$error("Ext. 5a: The file is not a valid CSV: missing column 'tax_id'. Nothing has been stored.")
+$close()
+@enduml

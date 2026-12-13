@@ -1,0 +1,79 @@
+@startuml pattern_facade
+' Submission 3 - Issue #53 - Structural pattern: Facade
+!include _style.iuml
+title Pattern 4 (structural) - Facade: InvoiceIssuingFacade (UC-03 steps 8-11, UC-14, UC-15, UC-17)
+
+package "com.turbineh.application" {
+  class InvoiceController <<control>> <<Client>> {
+    - issuingFacade : InvoiceIssuingFacade
+    + issueInvoice(user : User, invoice : OneOffInvoice) : IssueResult
+  }
+  class SchedulerJob <<control>> <<Client>> {
+    + runDailyJobs(today : LocalDate) : void
+  }
+  class InvoiceIssuingFacade <<Facade>> {
+    - invoiceRepository : InvoiceRepository
+    - pdfGenerator : PdfGenerator
+    - messageController : MessageController
+    - taskRepository : TaskRepository
+    - auditLog : AuditLogRepository
+    + issue(user : User, invoice : Invoice) : IssueResult
+    - assignNumber(invoice : Invoice) : void
+    - createRetryTask(invoice : Invoice, type : TaskType) : void
+  }
+  class IssueResult {
+    + invoice : Invoice
+    + deliveries : List<MessageDelivery>
+    + warnings : List<String>
+  }
+  class MessageController <<control>> {
+    + sendInvoice(invoice : Invoice) : List<MessageDelivery>
+    + scheduleReminders(invoice : Invoice) : void
+  }
+}
+package "Subsystem (domain interfaces)" {
+  interface InvoiceRepository <<interface>> {
+    + nextInvoiceNumber(year : int) : String
+    + save(invoice : Invoice) : void
+  }
+  interface PdfGenerator <<interface>> {
+    + generateInvoicePdf(invoice : Invoice) : String
+  }
+  interface TaskRepository <<interface>>
+  interface AuditLogRepository <<interface>>
+}
+
+InvoiceController --> InvoiceIssuingFacade : UC-03 step 7
+SchedulerJob --> InvoiceIssuingFacade : monthly invoices (FR-06)\nscheduled issue (UC-03 7b)
+InvoiceIssuingFacade ..> IssueResult : <<create>>
+InvoiceIssuingFacade --> InvoiceRepository
+InvoiceIssuingFacade --> PdfGenerator
+InvoiceIssuingFacade --> MessageController
+InvoiceIssuingFacade --> TaskRepository
+InvoiceIssuingFacade --> AuditLogRepository
+
+note right of InvoiceIssuingFacade
+<b>One simple entry point for the whole "issue" process</b>
+<code>
+@Transactional
+public IssueResult issue(User user, Invoice invoice) {
+  assignNumber(invoice);              // sequential, no gaps
+  IssueResult result = new IssueResult(invoice);
+  try {
+    invoice.setPdfPath(pdfGenerator.generateInvoicePdf(invoice)); // UC-14
+  } catch (PdfGenerationException e) {        // UC-03 ext. 9a
+    invoice.markAsPendingDelivery();
+    createRetryTask(invoice, TaskType.DELIVERY_FAILED);
+    return result.withWarning("PDF could not be generated");
+  }
+  result.deliveries = messageController.sendInvoice(invoice); // UC-15
+  if (result.allFailed()) createRetryTask(invoice,              // ext. 10a
+                                          TaskType.DELIVERY_FAILED);
+  messageController.scheduleReminders(invoice);              // FR-13
+  auditLog.insert(new AuditLogEntry(user, "INVOICE_ISSUED", ...)); // UC-17
+  invoiceRepository.save(invoice);
+  return result;
+}
+</code>
+end note
+@enduml

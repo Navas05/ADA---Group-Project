@@ -1,0 +1,34 @@
+@startuml wf_03a_new_invoice
+' Submission 3 - Issue #46 - Wireframe W-03a (UC-03 steps 3-5)
+!include _layout.iuml
+title W-03a · New one-off invoice (form)
+caption UC-03 Create or Issue One-Off Invoices · steps 3-5 and extensions 3a, 5a (filled in by InvoiceBuilder)
+salt
+$open("Laura Gómez", "Employee", "newinv")
+$heading("New one-off invoice", "Invoices > New one-off invoice · Step 1 of 2: Details")
+{^"Client"
+Client | ^Eólica Norte S.L. (B12345678)^
+Billing address | Av. del Viento 12, 50001 Zaragoza
+}
+{^"Dates (due date = issue date + default payment terms, 5 days)"
+Issue date | "03/12/2026" | Due date | "08/12/2026"
+[ ] Issue on a future date | "dd/mm/yyyy"
+}
+{^"Invoice lines"
+{#
+ <b>Concept | <b>Quantity | <b>Unit price (€) | <b>Line total
+ "Brain OS onboarding workshop   " | "1     " | "800.00    " | 800.00 €
+ "Extra user licences            " | "4     " | "45.00     " | 180.00 €
+ "                               " | "      " | "-20.00    " | $error("Amount must be positive")
+}
+[ <&plus> Add line ]
+}
+{^"Totals (calculated automatically)"
+Taxable base | 980.00 €
+VAT 21 % | 205.80 €
+<b>Total | <b>1,185.80 €
+}
+{ [ Cancel ] | [ <&document> Save as draft ] | [ Review invoice <&chevron-right> ] }
+<color:#6B7280><i>Ext. 3a: if the client has no tax ID or address the form is blocked: "Missing billing data: tax ID".</i></color>
+$close()
+@enduml

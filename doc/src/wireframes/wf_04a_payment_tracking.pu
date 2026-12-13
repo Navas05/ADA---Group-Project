@@ -1,0 +1,24 @@
+@startuml wf_04a_payment_tracking
+' Submission 3 - Issue #46 - Wireframe W-04a (UC-04 steps 4-7)
+!include _layout.iuml
+title W-04a · Payment tracking of my clients
+caption UC-04 Track Assigned Client Payment Statuses · steps 4-7 and extensions 3a, 6a
+salt
+$open("Laura Gómez", "Employee", "payments")
+$heading("Payment tracking", "My work > Payment tracking · last update from Stripe: 03/12/2026 10:30")
+{^"Filters"
+^Status: all^ | ^Type: all^ | ^Client: all^ | "From dd/mm/yyyy" | "To dd/mm/yyyy" | ^Area: all^ | [ <&magnifying-glass> Search ]
+}
+{#
+ <b>Invoice | <b>Client | <b>Type | <b>Issued | <b>Due | <b>Amount | <b>Days overdue | <b>Reminders | <b>Status
+ 2026-000124 | Eólica Norte S.L. | Recurring | 23/11 | 28/11 | 1,452.00 € | 5 | 1 | $badge("OVERDUE", "#FECACA")
+ 2026-000129 | Hidro Tajo S.L. | One-off | 27/11 | 02/12 | 726.00 € | 1 | 0 | $badge("OVERDUE", "#FECACA")
+ 2026-000131 | Solaris Energía S.A. | Recurring | 28/11 | 05/12 | 2,904.00 € | - | 0 | $badge("ISSUED", "#BFDBFE")
+ 2026-000118 | Biomasa Sur S.L. | Recurring | 20/11 | 25/11 | 484.00 € | - | 1 | $badge("PAID", "#BBF7D0")
+}
+<color:#6B7280>4 invoices · results in 0.4 s</color>
+.
+$warn("Ext. 3a: Stripe is not responding. Statuses may be outdated (last update 03/12 08:00).")
+<color:#6B7280><i>Ext. 6a: "No invoice matches the filters" keeps the filters so they can be changed.</i></color>
+$close()
+@enduml

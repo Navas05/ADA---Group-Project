@@ -1,0 +1,25 @@
+@startuml wf_07_assign_clients
+' Submission 3 - Issue #47 - Wireframe W-07 (UC-07)
+!include _layout.iuml
+title W-07 · Assign / unassign clients (dialog over W-06)
+caption UC-07 Assign / Unassign Clients to Employees · steps 3-8 and extension 4a
+salt
+$open("Marta Ruiz", "Administrator", "global")
+$heading("All clients & invoices", "Administration > All clients & invoices > Assign clients")
+{+
+<b>Assign 2 clients</b>
+{#
+ <b>Client | <b>Currently assigned to | <b>Pending tasks
+ Eólica Norte S.L. | Laura Gómez | 2
+ Hidro Tajo S.L. | Laura Gómez | 1
+}
+Action | (X) Assign to another employee | ( ) Unassign (no responsible employee)
+New employee | ^Pablo Serrano (32 clients)^
+<&info> The 3 pending tasks of these clients will move to the new employee's inbox.
+{ [ Cancel ] | [ <&check> Confirm assignment ] }
+}
+.
+$ok("2 clients assigned to Pablo Serrano. 3 tasks moved.")
+$warn("Ext. 4a: These clients will have no responsible employee. Their tasks will go to the administrators' inbox.")
+$close()
+@enduml

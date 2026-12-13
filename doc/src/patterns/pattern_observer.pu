@@ -1,0 +1,97 @@
+@startuml pattern_observer
+' Submission 3 - Issue #54 - Behavioral pattern: Observer
+!include _style.iuml
+title Pattern 6 (behavioral) - Observer: invoice payment events (UC-16 steps 4-8 and ext. 4a)
+
+package "com.turbineh.application" {
+  class InvoiceEventPublisher <<Subject>> {
+    - listeners : List<InvoiceEventListener>
+    + subscribe(listener : InvoiceEventListener) : void
+    + unsubscribe(listener : InvoiceEventListener) : void
+    + publish(event : InvoiceEvent) : void
+  }
+  class PaymentController <<control>> {
+    - publisher : InvoiceEventPublisher
+    + processPaymentEvent(reference : String, amount : Double, date : LocalDateTime, signature : String) : void
+    + markOverdueInvoices(today : LocalDate) : void
+  }
+  interface InvoiceEventListener <<Observer>> {
+    + onInvoiceEvent(event : InvoiceEvent) : void
+  }
+  class ReminderCancellationListener <<ConcreteObserver>> {
+    - messageRepository : MessageRepository
+    + onInvoiceEvent(event : InvoiceEvent) : void
+  }
+  class InboxNotificationListener <<ConcreteObserver>> {
+    - taskRepository : TaskRepository
+    + onInvoiceEvent(event : InvoiceEvent) : void
+  }
+  class SubscriptionSettlementListener <<ConcreteObserver>> {
+    - invoiceRepository : InvoiceRepository
+    + onInvoiceEvent(event : InvoiceEvent) : void
+  }
+  class AuditLogListener <<ConcreteObserver>> {
+    - auditLog : AuditLogRepository
+    + onInvoiceEvent(event : InvoiceEvent) : void
+  }
+}
+package "com.turbineh.domain" {
+  class InvoiceEvent {
+    + type : InvoiceEventType
+    + invoice : Invoice
+    + payment : Payment
+    + occurredAt : LocalDateTime
+  }
+  enum InvoiceEventType {
+    INVOICE_PAID
+    INVOICE_OVERDUE
+    AMOUNT_MISMATCH
+    PAYMENT_UNMATCHED
+  }
+}
+
+PaymentController --> InvoiceEventPublisher : publish()
+InvoiceEventPublisher "1" o-- "0..*" InvoiceEventListener : listeners
+InvoiceEventListener <|.. ReminderCancellationListener
+InvoiceEventListener <|.. InboxNotificationListener
+InvoiceEventListener <|.. SubscriptionSettlementListener
+InvoiceEventListener <|.. AuditLogListener
+InvoiceEventPublisher ..> InvoiceEvent
+InvoiceEvent --> InvoiceEventType
+
+note right of ReminderCancellationListener
+  INVOICE_PAID: cancels pending reminders (FR-13, step 5)
+end note
+note right of InboxNotificationListener
+  INVOICE_PAID / OVERDUE / MISMATCH / UNMATCHED:
+  creates the inbox task (FR-15, step 6, ext. 3a, 3b, 4a)
+end note
+note right of SubscriptionSettlementListener
+  INVOICE_PAID: if the subscription is pending settlement
+  and no unpaid invoice remains -> Cancelled (FR-07, step 7)
+end note
+note right of AuditLogListener
+  every event: INVOICE_PAID / INVOICE_OVERDUE entry (FR-03, step 8)
+end note
+
+note bottom of PaymentController
+<code>
+public void processPaymentEvent(String ref, Double amount,
+                                LocalDateTime date, String sig) {
+  if (!paymentSource.verifySignature(sig)) throw new InvalidEventException();
+  if (paymentRepository.existsByReference(ref)) return;      // ext. 2b
+  Invoice invoice = invoiceRepository.findByPaymentReference(ref);
+  Payment payment = new Payment(ref, amount, date);
+  paymentRepository.save(payment);
+  if (invoice != null && payment.matches(invoice)) {
+    invoice.markAsPaid();
+    invoiceRepository.save(invoice);
+    publisher.publish(new InvoiceEvent(INVOICE_PAID, invoice, payment));
+  } else {
+    publisher.publish(new InvoiceEvent(invoice == null ? PAYMENT_UNMATCHED
+                                       : AMOUNT_MISMATCH, invoice, payment));
+  }
+}
+</code>
+end note
+@enduml

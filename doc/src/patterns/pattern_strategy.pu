@@ -1,0 +1,70 @@
+@startuml pattern_strategy
+' Submission 3 - Issue #54 - Behavioral pattern: Strategy
+!include _style.iuml
+title Pattern 8 (behavioral) - Strategy: dashboard export formats (UC-10)
+
+package "com.turbineh.application" {
+  class DashboardController <<control>> <<Context>> {
+    - strategies : Map<ExportFormat, ExportStrategy>
+    + calculateFigures(user : User, periodType : PeriodType, period : String) : DashboardFigures
+    + exportFigures(user : User, figures : DashboardFigures, format : ExportFormat) : File
+  }
+  interface ExportStrategy <<Strategy>> {
+    + getFormat() : ExportFormat
+    + export(figures : DashboardFigures) : File
+  }
+  class CsvExportStrategy <<ConcreteStrategy>> {
+    - separator : char
+    + getFormat() : ExportFormat
+    + export(figures : DashboardFigures) : File
+  }
+  class PdfExportStrategy <<ConcreteStrategy>> {
+    - pdfGenerator : PdfGenerator
+    + getFormat() : ExportFormat
+    + export(figures : DashboardFigures) : File
+  }
+  class DashboardFigures {
+    + periodType : PeriodType
+    + period : String
+    + invoiced : Double
+    + collected : Double
+    + outstanding : Double
+    + overdue : Double
+    + activeSubscriptions : int
+    + generatedAt : LocalDateTime
+  }
+  enum ExportFormat {
+    CSV
+    PDF
+  }
+}
+package "com.turbineh.domain" {
+  interface PdfGenerator <<interface>> {
+    + generateReportPdf(figures : DashboardFigures) : String
+  }
+}
+
+DashboardController "1" o-- "1..*" ExportStrategy : strategies
+ExportStrategy <|.. CsvExportStrategy
+ExportStrategy <|.. PdfExportStrategy
+PdfExportStrategy --> PdfGenerator
+ExportStrategy ..> DashboardFigures
+DashboardController ..> ExportFormat
+
+note right of DashboardController
+<code>
+public DashboardController(List<ExportStrategy> all) {
+  all.forEach(s -> strategies.put(s.getFormat(), s));
+}
+public File exportFigures(User user, DashboardFigures figures,
+                          ExportFormat format) {
+  auth.checkPermission(user, "EXPORT_DASHBOARD", null);
+  ExportStrategy strategy = strategies.get(format);  // chosen in W-10
+  if (strategy == null) throw new UnsupportedFormatException(format);
+  return strategy.export(figures);   // same figures as on screen
+}
+</code>
+Adding a new format (e.g. XLSX) = one new class,
+DashboardController does not change.
+end note
+@enduml

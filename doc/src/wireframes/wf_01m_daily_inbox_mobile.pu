@@ -1,0 +1,31 @@
+@startuml wf_01m_daily_inbox_mobile
+' Submission 3 - Issue #46 - Responsive version (NFR-02)
+!include _layout.iuml
+title W-01m · Daily inbox on a mobile phone (responsive layout)
+caption UC-01 on a 360 px screen · NFR-02 Multi-device compatibility
+salt
+{+
+{* <&menu> | <b>TurbineH Billing | <&bell> 3 | <&person> }
+<b>Daily inbox</b>
+<color:#6B7280>Thu 03/12/2026 · 5 pending</color>
+^All task types^
+--
+{+
+$badge("High", "#FECACA") <b>Invoice overdue</b>
+Eólica Norte S.L.
+2026-000124 · 1,452.00 € · 28/11
+}
+{+
+$badge("High", "#FECACA") <b>Delivery failed</b>
+Hidro Tajo S.L.
+2026-000129 · 726.00 € · 02/12
+}
+{+
+$badge("Medium", "#FDE68A") <b>Reminder today</b>
+Solaris Energía S.A.
+2026-000131 · 2,904.00 €
+}
+--
+{* <&inbox> Inbox | <&people> Clients | <&dollar> Payments | <&plus> New }
+}
+@enduml

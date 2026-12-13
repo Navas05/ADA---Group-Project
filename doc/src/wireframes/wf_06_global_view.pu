@@ -1,0 +1,25 @@
+@startuml wf_06_global_view
+' Submission 3 - Issue #47 - Wireframe W-06 (UC-06)
+!include _layout.iuml
+title W-06 · All clients and invoices (global view)
+caption UC-06 View All Clients & Invoices Globally · steps 3-8 and extensions 4a, 6a
+salt
+$open("Marta Ruiz", "Administrator", "global")
+$heading("All clients & invoices", "Administration > All clients & invoices · 1,284 clients · 10,532 invoices")
+{/ <b>Clients | Invoices }
+{^"Filters"
+"Client name or tax ID     " | ^Employee: all^ | ^Area: all^ | ^City: all^ | ^Subscription: all^ | [ <&magnifying-glass> Search ]
+}
+{#
+ <b>Client | <b>Tax ID | <b>Assigned employee | <b>Subscription | <b>Outstanding | .
+ [X] Eólica Norte S.L. | B12345678 | Laura Gómez | $badge("ACTIVE", "#BBF7D0") | 1,452.00 € | [ Open ]
+ [X] Hidro Tajo S.L. | B87654321 | Laura Gómez | $badge("ACTIVE", "#BBF7D0") | 726.00 € | [ Open ]
+ [] Geotermia Canarias | A11223344 | $warn("Unassigned") | $badge("ACTIVE", "#BBF7D0") | 0.00 € | [ Open ]
+ [] Ventus Renovables | B99887766 | Pablo Serrano | $badge("PAUSED", "#E5E7EB") | 0.00 € | [ Open ]
+ [] Mareas del Sur S.A. | A55667788 | Pablo Serrano | $badge("PENDING SETTLEMENT", "#FDE68A") | 2,178.00 € | [ Open ]
+}
+{ 2 selected | [ <&people> Assign / unassign selected ] | <color:#6B7280>Page 1 of 65 · 0.6 s</color> }
+<color:#6B7280><i>Ext. 4a: clients without an assigned employee are highlighted so they can be assigned (UC-07).</i></color>
+<color:#6B7280><i>Ext. 6a: "No results match the filters" keeps the filters.</i></color>
+$close()
+@enduml

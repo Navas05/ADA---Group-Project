@@ -1,0 +1,29 @@
+@startuml wf_01_daily_inbox
+' Submission 3 - Issue #46 - Wireframe W-01 (UC-01)
+!include _layout.iuml
+title W-01 · Daily work inbox (home screen of every user)
+caption UC-01 Access Daily Work Inbox · steps 3-8 and extensions 3a, 5a
+salt
+$open("Laura Gómez", "Employee", "inbox")
+$heading("Daily inbox", "Home > Daily inbox · Thursday 03/12/2026")
+{ ^All task types^ | ^All my clients^ | [ <&reload> Refresh ] }
+{^"Pending tasks (5) · ordered by priority"
+{#
+ <b>Priority | <b>Task | <b>Client | <b>Invoice | <b>Amount | <b>Date
+ $badge("High", "#FECACA") | <&warning> Invoice overdue (5 days) | Eólica Norte S.L. | 2026-000124 | 1,452.00 € | 28/11
+ $badge("High", "#FECACA") | <&x> Delivery failed (WhatsApp) | Hidro Tajo S.L. | 2026-000129 | 726.00 € | 02/12
+ $badge("Medium", "#FDE68A") | <&clock> Reminder scheduled today | Solaris Energía S.A. | 2026-000131 | 2,904.00 € | 03/12
+ $badge("Medium", "#FDE68A") | <&document> Invoice to be issued in 2 days | Ventus Renovables | (recurring) | 968.00 € | 05/12
+ $badge("Low", "#E5E7EB") | <&check> Payment confirmed | Biomasa Sur S.L. | 2026-000118 | 484.00 € | 02/12
+}
+}
+{^"Selected task · Invoice overdue (5 days)"
+Client: <b>Eólica Norte S.L.</b> · Invoice <b>2026-000124</b> · 1,452.00 € · due 28/11/2026
+History: issued 23/11 · email delivered 23/11 · reminder 1 sent 01/12
+.
+{ [ <&dollar> Track payment ] | [ <&envelope-closed> Manage messages ] | [ <&plus> New one-off invoice ] | [ <&loop-circular> Subscription ] | [ Mark as resolved ] }
+}
+<color:#6B7280><i>Ext. 3a: when there are no tasks the list is replaced by "No pending tasks for today".</i></color>
+<color:#6B7280><i>Ext. 5a: if the task was resolved in the meantime -> "This task has already been resolved" and the list refreshes.</i></color>
+$close()
+@enduml

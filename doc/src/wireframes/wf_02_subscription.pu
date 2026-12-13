@@ -1,0 +1,35 @@
+@startuml wf_02_subscription
+' Submission 3 - Issue #46 - Wireframe W-02 (UC-02)
+!include _layout.iuml
+title W-02 · Client record and subscription management
+caption UC-02 Modify / Cancel Subscriptions · steps 3-8 and extensions 4a, 6a, 7a (buttons come from SubscriptionState.availableActions())
+salt
+$open("Laura Gómez", "Employee", "clients")
+$heading("Eólica Norte S.L.", "My clients > Eólica Norte S.L. > Subscription")
+{/ Client data | <b>Subscription | Invoices | Messages }
+{^"Brain OS subscription"
+Status | $badge("ACTIVE", "#BBF7D0")
+Monthly fee | <b>1,200.00 €</b> + VAT
+Started | 01/02/2025
+Next billing date | 01/01/2027
+}
+{^"Unpaid invoices (stay in the collection flow whatever you do)"
+{#
+ <b>Invoice | <b>Type | <b>Due | <b>Amount | <b>Status
+ 2026-000124 | Recurring | 28/11/2026 | 1,452.00 € | $badge("OVERDUE", "#FECACA")
+}
+}
+{^"Actions available for an ACTIVE subscription"
+New monthly fee (€) | "1,350.00    " | [ Save new terms ]
+{ [ <&media-pause> Pause ] | [ <&x> Cancel subscription ] }
+}
+.
+{+
+<b>Confirm cancellation</b>
+This client still has <b>1 unpaid invoice</b>.
+The status will be <b>Cancellation pending settlement</b>: no new invoices
+will be generated and it will become <b>Cancelled</b> when the last invoice is paid.
+{ [ Keep subscription ] | [ <&x> Confirm cancellation ] }
+}
+$close()
+@enduml

@@ -1,0 +1,88 @@
+@startuml pattern_proxy
+' Submission 3 - Issue #53 - Structural pattern: Proxy (protection proxy)
+!include _style.iuml
+title Pattern 5 (structural) - Protection Proxy: client-scoped access to invoices (UC-18, FR-02, NFR-04)
+
+package "com.turbineh.application" {
+  class PaymentController <<control>> <<Client>> {
+    + getPaymentStatuses(user : User) : List<Invoice>
+  }
+  class MessageController <<control>> <<Client>>
+  class InvoiceController <<control>> <<Client>>
+  class RepositoryFactory {
+    + invoicesFor(user : User) : InvoiceRepository
+  }
+}
+package "com.turbineh.domain" {
+  interface InvoiceRepository <<Subject>> {
+    + findById(id : int) : Invoice
+    + findByClients(clients : List<Client>) : List<Invoice>
+    + findByPaymentReference(reference : String) : Invoice
+    + nextInvoiceNumber(year : int) : String
+    + save(invoice : Invoice) : void
+  }
+  class User {
+    + canAccessClient(client : Client) : boolean
+  }
+  class AccessDeniedException
+}
+package "com.turbineh.infrastructure" {
+  class MySqlDatabaseAdapter <<RealSubject>>
+  class InvoiceRepositoryProtectionProxy <<Proxy>> {
+    - realRepository : InvoiceRepository
+    - currentUser : User
+    - auditLog : AuditLogRepository
+    + findById(id : int) : Invoice
+    + findByClients(clients : List<Client>) : List<Invoice>
+    + findByPaymentReference(reference : String) : Invoice
+    + nextInvoiceNumber(year : int) : String
+    + save(invoice : Invoice) : void
+    - checkScope(invoice : Invoice) : void
+  }
+}
+
+InvoiceRepository <|.. MySqlDatabaseAdapter
+InvoiceRepository <|.. InvoiceRepositoryProtectionProxy
+InvoiceRepositoryProtectionProxy --> "1" InvoiceRepository : realRepository
+InvoiceRepositoryProtectionProxy --> User : currentUser
+InvoiceRepositoryProtectionProxy ..> AccessDeniedException : <<throw>>
+RepositoryFactory ..> InvoiceRepositoryProtectionProxy : <<create>>\n(one per request)
+PaymentController --> InvoiceRepository
+MessageController --> InvoiceRepository
+InvoiceController --> InvoiceRepository
+
+note right of InvoiceRepositoryProtectionProxy
+<b>Same interface as the real repository, but every access
+is checked against the client scope of the user</b>
+<code>
+public Invoice findById(int id) {
+  Invoice invoice = realRepository.findById(id);
+  checkScope(invoice);
+  return invoice;
+}
+public List<Invoice> findByClients(List<Client> clients) {
+  return realRepository.findByClients(clients).stream()
+      .filter(i -> currentUser.canAccessClient(i.getClient()))
+      .toList();                      // UC-04 minimal guarantee
+}
+private void checkScope(Invoice invoice) {
+  if (!currentUser.canAccessClient(invoice.getClient())) {
+    auditLog.insert(new AuditLogEntry(currentUser,
+        "ACCESS_DENIED", "invoice", invoice.getId(),
+        null, null, Outcome.DENIED));   // NFR-04: blocked and logged
+    throw new AccessDeniedException();
+  }
+}
+</code>
+end note
+
+note bottom of RepositoryFactory
+  AuthController.checkPermission() still checks
+  the <b>role</b> at the start of each use case.
+  The proxy adds a second line of defence at
+  data level for the <b>client scope</b>, using the
+  same rule (User.canAccessClient).
+  Webhooks and SchedulerJob (system processes)
+  receive the real repository.
+end note
+@enduml

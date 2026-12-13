@@ -1,0 +1,85 @@
+@startuml pattern_adapter
+' Submission 3 - Issue #53 - Structural pattern: Adapter
+!include _style.iuml
+title Pattern 3 (structural) - Adapter: external messaging and payment services (UC-15, UC-16, FR-12, FR-14)
+
+package "com.turbineh.application" {
+  class MessageController <<control>> <<Client>> {
+    - senders : List<MessageSender>
+    + sendInvoice(invoice : Invoice) : List<MessageDelivery>
+  }
+  class PaymentController <<control>> <<Client>> {
+    - paymentSource : PaymentGateway
+    + getPaymentStatuses(user : User) : List<Invoice>
+  }
+}
+package "com.turbineh.domain" {
+  interface MessageSender <<Target>> {
+    + getChannel() : Channel
+    + send(client : Client, invoice : Invoice, type : MessageType) : DeliveryStatus
+  }
+  interface PaymentGateway <<Target>> {
+    + fetchPayments(since : LocalDateTime) : List<Payment>
+    + verifySignature(signature : String) : boolean
+  }
+}
+package "com.turbineh.infrastructure" {
+  class EmailAdapter <<Adapter>> {
+    - mailClient : SmtpMailClient
+    + getChannel() : Channel
+    + send(client : Client, invoice : Invoice, type : MessageType) : DeliveryStatus
+  }
+  class WhatsAppAdapter <<Adapter>> {
+    - api : WhatsAppCloudClient
+    - templateName : String
+    + getChannel() : Channel
+    + send(client : Client, invoice : Invoice, type : MessageType) : DeliveryStatus
+  }
+  class StripePaymentAdapter <<Adapter>> {
+    - stripe : StripeClient
+    - webhookSecret : String
+    + fetchPayments(since : LocalDateTime) : List<Payment>
+    + verifySignature(signature : String) : boolean
+  }
+}
+package "External libraries (cannot be modified)" {
+  class SmtpMailClient <<Adaptee>> {
+    + sendMime(to : String, subject : String, html : String, attachment : File) : String
+  }
+  class WhatsAppCloudClient <<Adaptee>> {
+    + postTemplateMessage(phone : String, template : String, params : Map, mediaUrl : String) : ApiResponse
+  }
+  class StripeClient <<Adaptee>> {
+    + listPaymentIntents(createdGte : long) : StripeList<PaymentIntent>
+    + constructEvent(payload : String, sigHeader : String, secret : String) : Event
+  }
+}
+
+MessageController "1" o-- "1..*" MessageSender : senders
+PaymentController --> PaymentGateway
+MessageSender <|.. EmailAdapter
+MessageSender <|.. WhatsAppAdapter
+PaymentGateway <|.. StripePaymentAdapter
+EmailAdapter --> SmtpMailClient : adaptee
+WhatsAppAdapter --> WhatsAppCloudClient : adaptee
+StripePaymentAdapter --> StripeClient : adaptee
+
+note bottom of WhatsAppAdapter
+<b>Object adapter: translates our interface into the provider API</b>
+<code>
+public DeliveryStatus send(Client c, Invoice inv, MessageType type) {
+  if (!c.getConsentedChannels().contains(Channel.WHATSAPP))
+    throw new ChannelNotConsentedException();      // FR-12
+  Map<String, String> params = Map.of(
+      "number", inv.getNumber(),
+      "amount", inv.getTotalAmount().toString(),
+      "due", inv.getDueDate().toString());
+  ApiResponse r = api.postTemplateMessage(c.getPhone(),
+      templateFor(type), params, inv.getPdfPath());
+  if (r.httpStatus() >= 400) return DeliveryStatus.FAILED;
+  return r.isDelivered() ? DeliveryStatus.DELIVERED
+                         : DeliveryStatus.PENDING_CONFIRMATION;
+}
+</code>
+end note
+@enduml

@@ -1,0 +1,29 @@
+@startuml wf_11_parameters
+' Submission 3 - Issue #47 - Wireframe W-11 (UC-11)
+!include _layout.iuml
+title W-11 · Global system parameters
+caption UC-11 Configure Global System Parameters · steps 3-10 and extensions 5a, 6a, 7a
+salt
+$open("Carlos Vidal", "Superadministrator", "params")
+$heading("Global parameters", "Settings > Global parameters · changes apply to invoices and reminders generated from now on")
+{^"Invoicing"
+Default payment terms (days) | "7     " | <color:#6B7280>current: 5
+Monthly invoice day (1-28) | "1     " | <color:#6B7280>current: 1
+VAT rate (%) | "21    " | <color:#6B7280>current: 21
+}
+{^"Reminder schedule"
+Days after the due date | "3, 5      " | <color:#6B7280>current: 3, 5
+Then every (days) while overdue | "1     " | $error("Must be 2 or 3 days")
+}
+{^"Summary of changes"
+Default payment terms: 5 -> 7 days (valid)
+Effective from: 03/12/2026 12:00
+}
+{+
+<b>There are 41 reminders already scheduled</b>
+( ) Move them to the new schedule
+(X) Keep their current dates
+}
+{ [ Discard changes ] | [ <&check> Save parameters ] }
+$close()
+@enduml
