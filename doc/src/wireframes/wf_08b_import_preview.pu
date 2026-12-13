@@ -1,0 +1,27 @@
+@startuml wf_08b_import_preview
+' Submission 3 - Issue #47 - Wireframe W-08b (UC-08 steps 6-12)
+!include _layout.iuml
+title W-08b · Import clients from CSV (step 2: preview, step 3: report)
+caption UC-08 · steps 6-12 and extensions 7a, 7b, 7c, 8a
+salt
+$open("Marta Ruiz", "Administrator", "import")
+$heading("Import clients (CSV)", "Administration > Import clients · Step 2 of 3: Check the rows")
+{ $ok("212 valid rows") | $error("6 rows with errors") | $warn("4 duplicates") }
+{/ Valid (212) | <b>Errors (6) | Duplicates (4) }
+{#
+ <b>Row | <b>Company | <b>Problem
+ 14 | Fotovolt Levante | tax_id 'B1234' has an invalid format
+ 57 | Aerogen Galicia | email is empty
+ 98 | Solaris Energía S.A. | duplicated in the file (row 12)
+}
+[ <&data-transfer-download> Download error report ]
+{^"Duplicates against existing clients"
+Hidro Tajo S.L. (B87654321) | ( ) Skip | (X) Update existing record
+Biomasa Norte (cancelled client) | (X) Reactivate and keep history | ( ) Skip
+}
+{ [ Cancel import ] | [ Fix the file ] | [ <&check> Import 212 valid rows ] }
+--
+<b>Step 3 · Final report</b>
+$ok("214 clients created or updated · 8 rows skipped · 37 monthly subscriptions scheduled")
+$close()
+@enduml

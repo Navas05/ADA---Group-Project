@@ -1,0 +1,26 @@
+@startuml wf_12_user_roles
+' Submission 3 - Issue #47 - Wireframe W-12 (UC-12)
+!include _layout.iuml
+title W-12 · Users and roles
+caption UC-12 Assign User Roles · steps 2-10 and extensions 3a, 7a, 8a
+salt
+$open("Carlos Vidal", "Superadministrator", "roles")
+$heading("Users & roles", "Settings > Users & roles · 27 users")
+{ "Search user    " | ^Role: all^ | ^Status: active^ }
+{#
+ <b>User | <b>Email | <b>Role | <b>Status | .
+ Laura Gómez | laura.gomez@turbineh.com | Employee | Active | [ Change role ]
+ Pablo Serrano | pablo.serrano@turbineh.com | Employee | Active | [ Change role ]
+ Marta Ruiz | marta.ruiz@turbineh.com | Administrator | Active | [ Change role ]
+ Iván Castro | ivan.castro@turbineh.com | (no role) | Deactivated | [ Change role ]
+}
+{+
+<b>Change role · Pablo Serrano</b>
+Current role | Employee
+New role | ^Administrator^
+<&info> Administrators can see every client and invoice and the financial dashboard.
+{ [ Cancel ] | [ <&check> Confirm ] }
+}
+$ok("Role of Pablo Serrano changed to Administrator.")
+$close()
+@enduml

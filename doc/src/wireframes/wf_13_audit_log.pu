@@ -1,0 +1,24 @@
+@startuml wf_13_audit_log
+' Submission 3 - Issue #47 - Wireframe W-13 (UC-13)
+!include _layout.iuml
+title W-13 · System modification log (read only)
+caption UC-13 Access System Modification Log · steps 2-6 and extensions 2a, 3a, 4a
+salt
+$open("Carlos Vidal", "Superadministrator", "audit")
+$heading("Modification log", "Settings > Modification log · entries cannot be edited or deleted")
+{ ^Operation: all^ | ^User: all^ | "From dd/mm/yyyy" | "To dd/mm/yyyy" | [ <&magnifying-glass> Filter ] }
+{#
+ <b>Date and time | <b>User | <b>Role | <b>Operation | <b>Record | <b>Outcome
+ 03/12 12:00 | Carlos Vidal | Superadmin | PARAMETERS_UPDATED | PAYMENT_TERMS_DAYS | SUCCESS
+ 03/12 11:02 | Marta Ruiz | Admin | CLIENT_ASSIGNED | client 1042 | SUCCESS
+ 03/12 10:42 | Laura Gómez | Employee | INVOICE_ISSUED | 2026-000132 | SUCCESS
+ 03/12 09:15 | Pablo Serrano | Employee | ACCESS_DENIED | client 877 | DENIED
+}
+{^"Entry detail · 03/12 12:00 PARAMETERS_UPDATED"
+Previous value | PAYMENT_TERMS_DAYS = 5
+New value | PAYMENT_TERMS_DAYS = 7
+IP / device | 10.0.4.17 · Chrome on Windows
+}
+{ [ <&chevron-left> Back to the log ] | <color:#6B7280>Newest first · page 1 of 412</color> }
+$close()
+@enduml

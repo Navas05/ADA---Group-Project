@@ -1,0 +1,43 @@
+@startuml wf_09_dashboard
+' Submission 3 - Issue #47 - Wireframe W-09 (UC-09)
+!include _layout.iuml
+title W-09 · Financial dashboard
+caption UC-09 Consult Financial Dashboard · steps 3-6 and extensions 5a, 6a "Export" (UC-10)
+salt
+$open("Marta Ruiz", "Administrator", "dashboard")
+$heading("Financial dashboard", "Administration > Financial dashboard")
+{ (X) Monthly | ( ) Weekly | ( ) Quarterly | ( ) Annual | ^November 2026^ | [ <&data-transfer-download> Export ] }
+{
+{+
+<color:#6B7280>Invoiced
+<size:18><b>186,420 €</b></size>
+<color:#166534>+4.2 % vs Oct
+} | {+
+<color:#6B7280>Collected
+<size:18><b>171,300 €</b></size>
+<color:#166534>+2.9 % vs Oct
+} | {+
+<color:#6B7280>Outstanding
+<size:18><b>15,120 €</b></size>
+<color:#991B1B>+11 % vs Oct
+} | {+
+<color:#6B7280>Overdue
+<size:18><b>6,830 €</b></size>
+<color:#991B1B>23 invoices
+} | {+
+<color:#6B7280>Active subscriptions
+<size:18><b>1,102</b></size>
+<color:#166534>+18 vs Oct
+}
+}
+{^"Evolution (last 12 months)"
+{#
+ <b>Month | <b>Invoiced | <b>Collected | <b>Bar (collected)
+ Sep 2026 | 172,900 € | 168,400 € | <back:#93C5FD>                                          </back>
+ Oct 2026 | 178,950 € | 166,500 € | <back:#93C5FD>                                         </back>
+ Nov 2026 | 186,420 € | 171,300 € | <back:#93C5FD>                                           </back>
+}
+}
+<color:#6B7280><i>Ext. 5a: with no data for the period every figure shows 0 and the message "No invoicing data for this period".</i></color>
+$close()
+@enduml

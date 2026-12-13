@@ -1,0 +1,20 @@
+@startuml wf_10_export_dialog
+' Submission 3 - Issue #47 - Wireframe W-10 (UC-10)
+!include _layout.iuml
+title W-10 · Export the financial dashboard (dialog over W-09)
+caption UC-10 Export Financial Dashboard · steps 2-6 and extensions 3a, 4a
+salt
+$open("Marta Ruiz", "Administrator", "dashboard")
+$heading("Financial dashboard", "Administration > Financial dashboard > Export")
+{+
+<b>Export dashboard · Monthly · November 2026</b>
+The file will contain exactly the figures shown on the screen.
+Format | (X) CSV (spreadsheet) | ( ) PDF (report)
+{ [ Cancel ] | [ <&data-transfer-download> Generate file ] }
+}
+.
+$ok("dashboard_2026-11_monthly.csv is ready · generated 03/12/2026 11:05")
+[ <&data-transfer-download> Download ]
+$error("Ext. 4a: The file could not be generated. Try again. The dashboard is still available.")
+$close()
+@enduml
