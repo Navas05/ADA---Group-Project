@@ -82,3 +82,68 @@ We selected **8 patterns** (minimum required: 4), covering the three GoF familie
 * The invoice number is **not** assigned by the builder: it is assigned when the invoice is issued (Facade, section 4.2), as required by the glossary (drafts have no number).
 
 **Consequences.** (+) An invalid invoice cannot be created. (+) The same steps serve both invoice types and new ones in the future (e.g. credit notes). (+) The form W-03a maps one-to-one onto builder methods. (−) One more class to maintain.
+
+\newpage
+
+## 4. Structural patterns
+
+### 4.1 Adapter — external messaging, payment and PDF services
+
+**Intent (GoF):** convert the interface of a class into another interface that clients expect, so that classes with incompatible interfaces can work together.
+
+**Problem in our design.** The system must send messages by email and WhatsApp (FR-12), read payments from Stripe (FR-14) and generate PDFs (FR-11). Each provider has its own API (`sendMime(...)`, `postTemplateMessage(...)`, `listPaymentIntents(...)`), which we cannot change, and TurbineH explicitly asked for a **payment-provider-agnostic** system.
+
+**Why Adapter.** In Submission 2 we already defined the domain interfaces `MessageSender`, `PaymentGateway` and `PdfGenerator` (dependency inversion). Submission 3 completes the pattern by making explicit the **adaptees** (the third-party clients) and what each adapter translates. This is the classic *object adapter*: the adapter implements our interface (target) and holds a reference to the provider client (adaptee).
+
+**How it is applied.**
+
+![Adapter](../img/patterns/pattern_adapter.png)
+
+| Target (domain) | Adapter (infrastructure) | Adaptee (external library) | What it translates |
+| --- | --- | --- | --- |
+| `MessageSender` | `EmailAdapter` | `SmtpMailClient` | Invoice/reminder → subject, HTML body and PDF attachment; provider id → `DeliveryStatus` |
+| `MessageSender` | `WhatsAppAdapter` | `WhatsAppCloudClient` | Invoice/reminder → approved template + parameters; HTTP response → `DeliveryStatus`; checks consent |
+| `PaymentGateway` | `StripePaymentAdapter` | `StripeClient` | `PaymentIntent` → `Payment`; webhook signature check |
+| `PdfGenerator` | `CorporatePdfAdapter` | PDF template engine | `Invoice` → branded PDF path (NFR-03) |
+
+**Consequences.** (+) Changing provider (for example Stripe → a bank API) only means writing a new adapter; controllers do not change. (+) Adding a channel (e.g. SMS) only means adding a `MessageSender`. (+) Adapters can be replaced by fakes in tests. (−) One extra class per provider.
+
+**Note on Adapter vs Strategy.** `MessageController` keeps a list of `MessageSender` objects and uses the ones the client consented to. Although this list looks like a Strategy, the *intent* here is to adapt external APIs, so we document it only as Adapter. Our Strategy example is a different one (section 5.3).
+
+### 4.2 Facade — `InvoiceIssuingFacade`
+
+**Intent (GoF):** provide a unified, simplified interface to a set of interfaces in a subsystem.
+
+**Problem in our design.** Issuing an invoice (UC-03 steps 8-11) means: assigning the sequential number, generating the PDF (UC-14), sending it (UC-15), scheduling reminders (FR-13), writing the audit entry (UC-17) and creating an inbox task if something fails (ext. 9a, 10a). In Submission 2 `InvoiceController` did all of that itself, with 5 dependencies, and the same sequence was needed again by `SchedulerJob` for the monthly invoices (FR-06) and for the one-off invoices with a future issue date (UC-03 ext. 7b). Duplicating it in two places would make the numbering and failure rules diverge.
+
+**Why Facade.** A single high-level operation, `issue(user, invoice)`, hides the subsystem and is reused by every client. It does not forbid direct access to the subsystem (for example, `MessageController` is still used directly by UC-05).
+
+**How it is applied.**
+
+![Facade](../img/patterns/pattern_facade.png)
+
+* `InvoiceIssuingFacade` (application layer) depends on `InvoiceRepository`, `PdfGenerator`, `MessageController`, `TaskRepository` and `AuditLogRepository`.
+* `issue()` runs in **one transaction**: if the audit log cannot be written, the issue is reverted (UC-17 ext. 3a) and the number is not consumed.
+* It returns an `IssueResult` (invoice, deliveries per channel and warnings), which is exactly what wireframe W-03c shows.
+* Clients: `InvoiceController.issueInvoice()` and `SchedulerJob.runDailyJobs()`.
+
+**Consequences.** (+) `InvoiceController` goes from 5 to 2 collaborators for issuing. (+) Manual, monthly and scheduled invoices follow exactly the same rules. (+) The sequence diagram of UC-03 (sequence 2) becomes simpler: controller → facade. (−) The facade must not grow into a "god class": it only coordinates, the logic stays in the subsystem.
+
+### 4.3 Proxy (protection proxy) — `InvoiceRepositoryProtectionProxy`
+
+**Intent (GoF):** provide a surrogate for another object to control access to it.
+
+**Problem in our design.** The minimal guarantees of UC-04 and UC-05 say that *invoice data of clients outside the employee's scope is never shown*, and NFR-04 requires that *100 % of out-of-scope accesses are blocked and logged*. In Submission 2 this depended on every controller calling `AuthController.checkPermission()` with the right client id. A single forgotten check (for example, opening an invoice by its id from a link) would expose data of another employee's client.
+
+**Why Proxy.** A **protection proxy** has the same interface as the real repository, so controllers do not change, but every read is checked against the scope of the current user. It is a second line of defence at data level ("defence in depth"), independent of the controllers.
+
+**How it is applied.**
+
+![Proxy](../img/patterns/pattern_proxy.png)
+
+* Subject: `InvoiceRepository` (domain interface). Real subject: `MySqlDatabaseAdapter`. Proxy: `InvoiceRepositoryProtectionProxy` (infrastructure), which holds the real repository, the current `User` and the `AuditLogRepository`.
+* `RepositoryFactory.invoicesFor(user)` creates one proxy per request for the controllers that act on behalf of a user (`PaymentController`, `MessageController`, `InvoiceController`). System processes without a user (payment webhook, `SchedulerJob`) receive the real repository.
+* The proxy uses **the same rule** as UC-18: `User.canAccessClient(client)` (Administrators and the Superadministrator can access every client). Out-of-scope reads throw `AccessDeniedException` and write an `ACCESS_DENIED` entry; lists are filtered.
+* `AuthController.checkPermission()` keeps checking the **role** of the operation at the start of each use case; the proxy checks the **client scope** of the data.
+
+**Consequences.** (+) NFR-04 no longer depends on the discipline of each controller. (+) Every denied access is logged. (+) Transparent for the controllers. (−) A small cost for each read (an in-memory check of the assigned clients, loaded with the session).
