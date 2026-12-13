@@ -1,0 +1,93 @@
+@startuml pattern_builder
+' Submission 3 - Issue #52 - Creational pattern: Builder
+!include _style.iuml
+title Pattern 2 (creational) - Builder: InvoiceBuilder (UC-03 steps 3-6, FR-06, FR-09)
+
+package "com.turbineh.application" {
+  class InvoiceController <<control>> <<Director>> {
+    + newOneOffInvoice(user : User, clientId : int) : InvoiceBuilder
+    + reviewInvoice(builder : InvoiceBuilder, lines : List<InvoiceLine>) : List<String>
+  }
+  class SchedulerJob <<control>> <<Director>> {
+    + runDailyJobs(today : LocalDate) : void
+  }
+}
+package "com.turbineh.domain" {
+  class InvoiceBuilder <<Builder>> {
+    - client : Client
+    - subscription : Subscription
+    - issueDate : LocalDate
+    - dueDate : LocalDate
+    - vatRate : Double
+    - billingPeriod : String
+    - lines : List<InvoiceLine>
+    + forClient(client : Client) : InvoiceBuilder
+    + fromSubscription(s : Subscription, period : String) : InvoiceBuilder
+    + issuedOn(date : LocalDate) : InvoiceBuilder
+    + dueInDays(days : int) : InvoiceBuilder
+    + dueOn(date : LocalDate) : InvoiceBuilder
+    + withVatRate(rate : Double) : InvoiceBuilder
+    + addLine(concept : String, qty : Double, unitPrice : Double) : InvoiceBuilder
+    + validate() : List<String>
+    + buildOneOff() : OneOffInvoice
+    + buildRecurring() : RecurringInvoice
+  }
+  abstract class Invoice <<Product>> {
+    # Invoice(builder : InvoiceBuilder)
+    + calculateTotals() : void
+    + issue(number : String) : void
+  }
+  class OneOffInvoice <<Product>>
+  class RecurringInvoice <<Product>>
+  class InvoiceLine
+  class Client
+  class Subscription {
+    + generateMonthlyInvoice(period : String) : RecurringInvoice
+  }
+}
+
+InvoiceController ..> InvoiceBuilder : uses step by step\n(form W-03a)
+SchedulerJob ..> Subscription : monthly invoices (FR-06)
+Subscription ..> InvoiceBuilder : fromSubscription(...)
+InvoiceBuilder ..> OneOffInvoice : <<create>>
+InvoiceBuilder ..> RecurringInvoice : <<create>>
+InvoiceBuilder "1" o-- "0..*" InvoiceLine
+InvoiceBuilder --> "1" Client
+Invoice <|-- OneOffInvoice
+Invoice <|-- RecurringInvoice
+Invoice "1" *-- "1..*" InvoiceLine
+
+note right of InvoiceBuilder
+<b>Same construction process, two representations</b>
+<code>
+// UC-03 (InvoiceController, steps 3-6)
+InvoiceBuilder b = new InvoiceBuilder()
+    .forClient(client)                // tax data (ext. 3a)
+    .issuedOn(LocalDate.now())
+    .dueInDays(config.getPaymentTermsDays())
+    .withVatRate(config.getVatRate());
+for (LineDTO l : form.getLines())
+    b.addLine(l.concept(), l.quantity(), l.unitPrice());
+List<String> errors = b.validate();   // ext. 5a
+if (errors.isEmpty()) {
+    OneOffInvoice invoice = b.buildOneOff(); // totals calculated
+}
+
+// FR-06 (Subscription.generateMonthlyInvoice)
+return new InvoiceBuilder()
+    .fromSubscription(this, "2026-12") // client + fee line
+    .issuedOn(today)
+    .dueInDays(config.getPaymentTermsDays())
+    .withVatRate(config.getVatRate())
+    .buildRecurring();
+</code>
+end note
+
+note bottom of Invoice
+  The constructors of Invoice are protected:
+  an invoice can only be created through the
+  builder, so it is never stored without lines,
+  with a due date before the issue date or with
+  totals that do not match its lines.
+end note
+@enduml

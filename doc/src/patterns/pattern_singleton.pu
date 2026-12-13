@@ -1,0 +1,78 @@
+@startuml pattern_singleton
+' Submission 3 - Issue #52 - Creational pattern: Singleton
+!include _style.iuml
+title Pattern 1 (creational) - Singleton: SystemConfiguration (UC-11, FR-06, FR-13)
+
+package "com.turbineh.application" {
+  class SystemConfiguration <<Singleton>> {
+    - {static} instance : SystemConfiguration
+    - parameterRepository : ParameterRepository
+    - values : Map<String, String>
+    - loadedAt : LocalDateTime
+    - SystemConfiguration(repo : ParameterRepository)
+    + {static} init(repo : ParameterRepository) : void
+    + {static} getInstance() : SystemConfiguration
+    + getPaymentTermsDays() : int
+    + getMonthlyInvoiceDay() : int
+    + getVatRate() : Double
+    + getReminderScheduleDays() : List<Integer>
+    + getReminderRepeatDays() : int
+    + reload() : void
+  }
+  class SettingsController <<control>> {
+    + updateParameters(user : User, values : Map<String, String>) : void
+  }
+  class InvoiceController <<control>>
+  class MessageController <<control>>
+  class SchedulerJob <<control>>
+}
+package "com.turbineh.domain" {
+  interface ParameterRepository <<interface>> {
+    + findCurrent(key : String) : SystemParameter
+    + findAllCurrent() : List<SystemParameter>
+    + save(parameter : SystemParameter) : void
+  }
+  class SystemParameter
+  class InvoiceBuilder
+}
+
+SystemConfiguration --> "1" SystemConfiguration : -instance
+SystemConfiguration --> ParameterRepository : loads values
+ParameterRepository ..> SystemParameter
+SettingsController ..> SystemConfiguration : reload() after\nsaving (UC-11 step 8)
+InvoiceController ..> SystemConfiguration : payment terms, VAT
+MessageController ..> SystemConfiguration : reminder schedule
+SchedulerJob ..> SystemConfiguration : monthly invoice day
+InvoiceBuilder ..> SystemConfiguration : default due date
+
+note right of SystemConfiguration
+<b>Java sketch</b>
+<code>
+public final class SystemConfiguration {
+  private static volatile SystemConfiguration instance;
+  private final ParameterRepository repo;
+  private volatile Map<String, String> values;
+
+  private SystemConfiguration(ParameterRepository repo) {
+    this.repo = repo;
+    reload();
+  }
+  public static synchronized void init(ParameterRepository repo) {
+    if (instance == null) instance = new SystemConfiguration(repo);
+  }
+  public static SystemConfiguration getInstance() {
+    if (instance == null)
+      throw new IllegalStateException("init() not called");
+    return instance;
+  }
+  public int getPaymentTermsDays() {
+    return Integer.parseInt(values.get("PAYMENT_TERMS_DAYS"));
+  }
+  public synchronized void reload() {   // called by SettingsController
+    values = repo.findAllCurrent().stream()
+      .collect(toMap(SystemParameter::getKey, SystemParameter::getValue));
+  }
+}
+</code>
+end note
+@enduml

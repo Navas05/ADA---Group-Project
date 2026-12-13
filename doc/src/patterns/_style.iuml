@@ -1,0 +1,26 @@
+' Common style of the design pattern diagrams (same as Submission 2)
+hide circle
+set separator none
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam linetype ortho
+hide empty members
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor #2B3E6A
+    FontColor #000000
+}
+skinparam class<<pattern>> {
+    BackgroundColor #E8F0FB
+}
+skinparam note {
+    BackgroundColor #FDE2B8
+    BorderColor #2B3E6A
+    FontColor #000000
+}
+skinparam arrow {
+    Color #2B3E6A
+}
+skinparam package {
+    BorderColor #2B3E6A
+}

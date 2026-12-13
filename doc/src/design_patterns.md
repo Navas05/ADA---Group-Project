@@ -40,3 +40,45 @@ We selected **8 patterns** (minimum required: 4), covering the three GoF familie
 * *Template Method* for the CSV import: only one import format exists, so the extra hierarchy would not pay off now (noted as a possible extension).
 
 **Architectural patterns of Submission 2** (layered architecture, BCE, client-server and dependency inversion) are not counted here; they are explained in `architecture.md`.
+
+\newpage
+
+## 3. Creational patterns
+
+### 3.1 Singleton — `SystemConfiguration`
+
+**Intent (GoF):** ensure that a class has only one instance and provide a global point of access to it.
+
+**Problem in our design.** In Submission 2, `InvoiceController`, `MessageController` and `SchedulerJob` read the global parameters (`PAYMENT_TERMS_DAYS`, `MONTHLY_INVOICE_DAY`, `VAT_RATE`, `REMINDER_SCHEDULE_DAYS`, `REMINDER_REPEAT_DAYS`) directly through `ParameterRepository`. This means repeated queries for every invoice of the monthly run (more than 1,100 subscriptions) and, worse, the risk that two parts of the system use different values in the middle of a change.
+
+**Why Singleton.** UC-11 says that *"Employees and Administrators want rules that are consistent and predictable for every client"* and that the new values *"are used by every later invoice and reminder"*. Having exactly **one** object that holds the current configuration guarantees that every component reads the same values, and that after the Superadministrator saves the parameters (UC-11 step 8) there is a single place to refresh (`reload()`).
+
+**How it is applied.**
+
+![Singleton](../img/patterns/pattern_singleton.png)
+
+* `SystemConfiguration` has a **private constructor**, a static `instance` and a static `getInstance()`.
+* It is initialised once at start-up with `init(ParameterRepository)`, so it still depends on the domain interface (not on MySQL) and can be tested with a fake repository.
+* `SettingsController.updateParameters()` stores the new `SystemParameter` rows (with their effective date, as in Submission 2) and then calls `SystemConfiguration.getInstance().reload()`.
+* Clients: `InvoiceController` / `InvoiceBuilder` (due date and VAT, UC-03 step 3), `MessageController` (reminder schedule, FR-13), `SchedulerJob` (monthly invoice day, FR-06).
+
+**Consequences.** (+) Consistent values and fewer queries. (+) The UC-11 change is applied in one place. (−) Global state: we limit it to *read-only* configuration and keep the repository behind an interface so tests can call `init()` with test data. `reload()` is `synchronized` to avoid half-updated values.
+
+### 3.2 Builder — `InvoiceBuilder`
+
+**Intent (GoF):** separate the construction of a complex object from its representation, so that the same construction process can create different representations.
+
+**Problem in our design.** An invoice has client tax data, issue and due dates, VAT rate, one or more lines and calculated totals, and in Submission 2 it was created empty (`new OneOffInvoice()`) and then filled with setters and `addLine()`. Nothing prevented an invoice with no lines, with a due date before the issue date, or with totals that did not match its lines, which are exactly the errors listed in UC-03 ext. 5a and the minimal guarantee of UC-03. Moreover, recurring invoices (FR-06) and one-off invoices (FR-09) are built with almost the same steps.
+
+**Why Builder.** UC-03 itself describes a step-by-step construction: the system pre-fills client and dates (step 3), the employee adds lines (step 4), the system validates and calculates (step 5) and only then the invoice exists (step 6). The Builder pattern models those steps, validates before creating the object, and offers two results from the same process: `buildOneOff()` and `buildRecurring()`.
+
+**How it is applied.**
+
+![Builder](../img/patterns/pattern_builder.png)
+
+* `InvoiceBuilder` (domain) has fluent methods: `forClient()`, `fromSubscription()`, `issuedOn()`, `dueInDays()` / `dueOn()`, `withVatRate()`, `addLine()`, `validate()`, `buildOneOff()`, `buildRecurring()`.
+* **Directors:** `InvoiceController` for UC-03 (the builder lives while the employee fills in form W-03a) and `Subscription.generateMonthlyInvoice()` for FR-06, called by `SchedulerJob`.
+* The constructors of `Invoice`, `OneOffInvoice` and `RecurringInvoice` become **protected** and receive the builder, so the build methods are the only way to create an invoice. `build*()` calls `validate()` and `calculateTotals()`; if there are errors it throws `InvalidInvoiceException` with the list used by the form.
+* The invoice number is **not** assigned by the builder: it is assigned when the invoice is issued (Facade, section 4.2), as required by the glossary (drafts have no number).
+
+**Consequences.** (+) An invalid invoice cannot be created. (+) The same steps serve both invoice types and new ones in the future (e.g. credit notes). (+) The form W-03a maps one-to-one onto builder methods. (−) One more class to maintain.
