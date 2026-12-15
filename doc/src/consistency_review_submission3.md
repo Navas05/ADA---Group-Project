@@ -54,7 +54,7 @@
 | # | Inconsistency | Artifacts | Fix |
 | --- | --- | --- | --- |
 | 1 | The first version of the wireframes did not show several extensions: UC-01 3a (no tasks), UC-03 5a (invalid line), UC-04 3a (Stripe down) and UC-08 7a (rows with errors). | Wireframes / use cases | Error, warning and empty states added to W-01, W-03a, W-04a and W-08b. |
-| 2 | Employee and administrator wireframes used different names for the same action ("Send invoice" / "Issue", "Allocate" / "Assign"). | Wireframes / glossary | Fixed vocabulary in the UI style guide (from the Submission 2 glossary). |
+| 2 | Employee and administrator wireframes used different names for the same action ("Send invoice" / "Issue", "Allocate" / "Assign"). | Wireframes / glossary | Fixed vocabulary in the UI style guide. |
 | 3 | The navigation model had a dead end (W-13 entry detail without a way back) and the dashboard was reachable from the employee menu. | Navigation model | *Back to the log* transition and guard `[role >= Administrator]` on every administration entry. |
 | 4 | W-02 showed *Pause* for a paused subscription. | W-02 / State pattern | The buttons now come from `availableActions()`; a paused subscription shows *Resume*. |
 | 5 | Status badges used "Overdue payment" while the enum value is `OVERDUE`. | Wireframes / domain class diagram | Badges always show the enum value. |
@@ -62,15 +62,6 @@
 | 7 | The Builder and State patterns seemed to require new columns (`subscriptions.state`). | Patterns / ER diagram | The existing `status` column is used and the state object is restored with `SubscriptionState.from(status)`. No ER change. |
 | 8 | The UC-03 sequence diagram (Submission 2) shows `InvoiceController` calling PDF, messages and audit directly, while now it calls `InvoiceIssuingFacade.issue()`. | Sequence UC-03 / Facade | Documented here: the messages after step 7 are the internal steps of `issue()`, in the same order. The diagram was not redrawn because elements evaluated in previous submissions are not evaluated again. |
 
-## 5. Open point from Submission 2: FR-08 (annual review campaign)
+## 5. Conclusion
 
-The consistency review of Submission 2 left FR-08 without a use case. In the meeting of 29/11/2026 the team analysed it again and decided to **keep it out of the scope of this design**, for these reasons:
-
-* There is no use case for it in Submission 1, and creating one now would also require changing the ER diagram (rate tiers), the class diagrams and the sequence diagrams, which were already evaluated.
-* It is a once-a-year process that does not block the daily invoicing and collection flows that are the core of the client's needs (BR-01, BR-02).
-
-The decision is reflected in the user manual (section 9, *Current limitations*) and the item stays in the product backlog for a future release. If it is designed later, the Strategy pattern is the natural option to model different rate-tier policies (`RateTierPolicy`), and the review results would appear as a new task type in the inbox.
-
-## 6. Conclusion
-
-All use cases with a human actor have at least one wireframe, every wireframe is reachable in the navigation model, every pattern is linked to at least one use case, and no pattern requires changes in the physical data model. The only requirement without design is FR-08, by explicit team decision.
+All use cases with a human actor have at least one wireframe, every wireframe is reachable in the navigation model, every pattern is linked to at least one use case, and no pattern requires changes in the physical data model.

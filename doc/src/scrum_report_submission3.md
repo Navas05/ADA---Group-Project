@@ -10,23 +10,23 @@
 | Daniel Ortega Casado    | Member       |
 | Antonio Doblás Sánchez  | Member       |
 
-**Scrum Master justification:** Following the decision to rotate the Scrum Master role between submissions, Juan Miguel was chosen for Submission 2 through a democratic vote after he volunteered for the role.
+**Scrum Master justification:** Following the decision to rotate the Scrum Master role between submissions, Juanmi was chosen for Submission 3 through a democratic vote after he volunteered for the role.
 
 ## 2. Work Organization
 
-Work on Submission 3 started on **22/11/2026**, after the presentation of Submission 2, and the delivery is due on **15/12/2026**. The period was divided into **two sprints** managed in the GitHub Project **"Submission 3"** linked to the repository.
+Work on Submission 3 started on 22/11/2026, after the presentation of Submission 2. The period was divided into two sprints managed in the GitHub Project "Submission 3" linked to the repository.
 
 - **Product Backlog:** all the work required by the Submission 3 statement was broken down into GitHub issues with one parent issue per artifact and one sub-issue per piece of work (sub-issues of GitHub):
-  - #38 Complete Scrum Report → #39 Initial structure, #40 Sprint #1, #41 Sprint #2, #42 Board screenshots, #43 Export deliverables to PDF and prepare .zip
-  - #44 Graphical User Interface Design → #45 UI style guide and common layout, #46 Employee wireframes, #47 Administrator & Superadministrator wireframes, #48 Navigation model, #49 Wireframes document with associated use cases
-  - #50 Design Patterns → #51 Selection and justification, #52 Creational (Singleton, Builder), #53 Structural (Adapter, Facade, Proxy), #54 Behavioral (Observer, State, Strategy), #55 Whole class diagram, #56 Consistency review
-  - #57 User Manual → #58 Getting started and Employee operations, #59 Administrator & Superadministrator operations
-  - #60 Internal peer evaluation → #61 – #65 (one per member)
+  - #38 Complete Scrum Report --> #39 Initial structure, #40 Sprint #1, #41 Sprint #2, #42 Board screenshots, #43 Export deliverables to PDF and prepare .zip
+  - #44 Graphical User Interface Design --> #45 UI style guide and common layout, #46 Employee wireframes, #47 Administrator & Superadministrator wireframes, #48 Navigation model, #49 Wireframes document with associated use cases
+  - #50 Design Patterns --> #51 Selection and justification, #52 Creational (Singleton, Builder), #53 Structural (Adapter, Facade, Proxy), #54 Behavioral (Observer, State, Strategy), #55 Whole class diagram, #56 Consistency review
+  - #57 User Manual --> #58 Getting started and Employee operations, #59 Administrator & Superadministrator operations
+  - #60 Internal peer evaluation --> #61 – #65 (one per member)
   - #66 Extra: AI prototype, #67 Submission presentation
-- **Sprint Backlog:** at each Sprint Planning the issues of the sprint were given the value of the custom field **Sprint** (_Sprint 1_ / _Sprint 2_), moved from _Backlog_ to _Ready_ and **assigned in GitHub to the member responsible**. Items without sprint stay in _Backlog_ as Product Backlog.
-- **Board fields:** _Status_ (Backlog, Ready, In progress, In review, Done), _Sprint_, _Priority_ (High / Medium / Low), _Estimate_ (hours), assignees, labels (type: scrum, type: ui, type: diagram, type: documentation, type: evaluation, type: presentation, type: ai) and the milestone **Submission 3** (due 15/12/2026). Two views: a _Backlog_ table grouped by Sprint and a _Board_ (Kanban) grouped by Status.
-- **Definition of Done:** a task was moved to _Done_ only when (1) its files were pushed to the sprint3 branch with a commit that references the issue, (2) it had been reviewed by another member and (3) its diagrams rendered without errors.
-- **Meetings:** the team met **every Sunday at 11:00** (online, average duration one hour). Sprint Planning, follow-up and Sprint Review/Retrospective were held in these meetings. Between meetings the coordination was done through the team's group chat, including a written mid-week check-in on Wednesday 09/12 (improvement agreed in the Submission 2 retrospective).
+- **Sprint Backlog:** at each Sprint Planning we decided what issues to tackle for that sprint, moved them from Backlog to Ready and assigned in GitHub to the member responsible. Items without sprint stay in Backlog as Product Backlog.
+- **Board fields:** Status (Backlog, Ready, In progress, In review, Done), Sprint, Priority (High / Medium / Low), Estimate (hours), assignees, labels (type: scrum, type: ui, type: diagram, type: documentation, type: evaluation, type: presentation, type: ai) and the milestone Submission 3 (due 15/12/2026). Two views: a Backlog table grouped by Sprint and a Board (Kanban) grouped by Status.
+- **Definition of Done:** a task was moved to Done only when (1) its files were pushed to the sprint3 branch with a commit that references the issue, (2) it had been reviewed by another member and (3) its diagrams rendered without errors.
+- **Meetings:** the team met every Sunday at 11:00 (online, average duration one hour). Sprint Planning, follow-up and Sprint Review/Retrospective were held in these meetings. Between meetings the coordination was done through the team's group chat.
 - **Version control:** all the work was done in the sprint3 branch, created from main after Submission 2. Every commit includes the issue number (e.g. Closes #46), so the board shows the commits of each task. New Submission 3 artifacts follow the structure of the Operations Guide: sources in doc/src/ and deliverables in doc/. The branch was merged into main with a pull request at the end of Sprint 2.
 
 ## 3. Meetings Held
@@ -40,7 +40,7 @@ Work on Submission 3 started on **22/11/2026**, after the presentation of Submis
   - Reading of the Submission 3 statement and of section 4.5 of the Operations Guide.
   - Election of the new Scrum Master (Juan Miguel).
   - Follow-up of the Submission 2 retrospective actions.
-  - Choice of tools: **PlantUML Salt** for the wireframes, PlantUML class and state diagrams for patterns and navigation, Markdown and PDF for documents.
+  - Choice of tools: PlantUML Salt for the wireframes, PlantUML class and state diagrams for patterns and navigation, Markdown and PDF for documents.
   - Criteria to accept a design pattern: it must solve a real problem of our design, be traceable to a use case or requirement, and not break the previous models.
 - **Agreements / tasks assigned for Sprint 1:**
   - **Juan Miguel:** create the GitHub Project, the fields and the issues; initial structure of the Scrum Report.
@@ -72,7 +72,7 @@ Work on Submission 3 started on **22/11/2026**, after the presentation of Submis
 - **Time:** 11:00 – 11:45 (45 min)
 - **Participants:** Juan Miguel, Álvaro, Javier, Daniel, Antonio
 - **Main topics:**
-  - **Review:** #39, #45, #46, #51 and #52 done. #47 (5 of 9 admin screens finished) and #53 moved to _In review_ and carried over to Sprint 2.
+  - **Review:** #39, #45, #46, #51 and #52 done. #47 (5 of 9 admin screens finished) and #53 moved to In review and carried over to Sprint 2.
   - **Retrospective:** the style guide first was a good decision but came too late for Javier's first screens; the dependency map avoided blocked tasks; the pattern discussions in the meeting were useful but long.
   - **"UI freeze":** from 08/12 no screen changes its structure, so that the user manual can be written on stable wireframes.
   - **Sprint 2 Planning:** navigation model, behavioral patterns, whole class diagram, consistency review, user manual, AI prototype, presentation and delivery.
@@ -113,20 +113,20 @@ Work on Submission 3 started on **22/11/2026**, after the presentation of Submis
   - #51 Pattern selection and justification (Daniel)
   - #52 Creational patterns: Singleton and Builder (Daniel)
   - #53 Structural patterns: Adapter, Facade and Proxy (Antonio)
-- **Completed tasks:** #39, #45, #46, #51 and #52. #47 and #53 reached _In review_ and were finished at the start of Sprint 2 (problems P2, P4, P5).
+- **Completed tasks:** #39, #45, #46, #51 and #52. #47 and #53 reached In review and were finished at the start of Sprint 2.
 - **Meetings held:** 2 (22/11/2026 and 29/11/2026), plus the review held on 06/12/2026.
 - **Issues encountered:** wireframe tool change, inconsistent layouts between the two wireframe authors, Adapter vs Strategy confusion, Proxy overlapping with the permission check, reduced availability of one member.
 - **Solutions applied:** PlantUML Salt with a shared \_layout.iuml, style guide with fixed vocabulary, clear documentation of the role of each pattern, protection proxy focused on client scope, Daniel advanced part of his Sprint 2 work.
 
 #### Board Status at Sprint Planning
 
-![Sprint 1 Planning - backlog](doc/img/sprint1_planning_table.png)
-![Sprint 1 Planning - board](doc/img/sprint1_planning_board.png)
+![Sprint 1 Planning - backlog](../img/sub3_sprint1_planning_table.png)
+![Sprint 1 Planning - board](../img/sub3_sprint1_planning_board.png)
 
 #### Board Status at Sprint Retrospective
 
-![Sprint 1 Retrospective - backlog](doc/img/sprint1_retrospective_table.png)
-![Sprint 1 Retrospective - board](doc/img/sprint1_retrospective_board.png)
+![Sprint 1 Retrospective - backlog](../img/sub3_sprint1_retrospective_table.png)
+![Sprint 1 Retrospective - board](../img/sub3_sprint1_retrospective_board.png)
 
 ### Sprint 2
 
@@ -153,13 +153,13 @@ Work on Submission 3 started on **22/11/2026**, after the presentation of Submis
 
 #### Board Status at Sprint Planning
 
-![Sprint 2 Planning - backlog](doc/img/sprint2_planning_table.png)
-![Sprint 2 Planning - board](doc/img/sprint2_planning_board.png)
+![Sprint 2 Planning - backlog](../img/sub3_sprint2_planning_table.png)
+![Sprint 2 Planning - board](../img/sub3_sprint2_planning_board.png)
 
 #### Board Status at Sprint Retrospective
 
-![Sprint 2 Retrospective - backlog](doc/img/sprint2_retrospective_table.png)
-![Sprint 2 Retrospective - board](doc/img/sprint2_retrospective_board.png)
+![Sprint 2 Retrospective - backlog](../img/sub3_sprint2_retrospective_table.png)
+![Sprint 2 Retrospective - board](../img/sub3_sprint2_retrospective_board.png)
 
 ## 5. Issues and Risks
 
